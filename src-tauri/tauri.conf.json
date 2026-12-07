@@ -1,0 +1,27 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Lab Studio Analysis",
+  "version": "1.0.0",
+  "identifier": "io.github.hyouo.labstudio.analysis",
+  "build": {
+    "frontendDist": "../dist",
+    "beforeBuildCommand": "npm run build && node tools/notices.mjs",
+    "devUrl": "http://127.0.0.1:1460",
+    "beforeDevCommand": "node tools/notices.mjs && npm run dev -- --port 1460 --strictPort"
+  },
+  "app": {
+    "windows": [
+      {"title":"Lab Studio Analysis", "width":1320, "height":850, "minWidth":920, "minHeight":620, "dragDropEnabled":false}
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "resources": {"generated-notices/":"licenses/", "../LICENSE":"licenses/LabStudio-Analysis-MIT.txt"},
+    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "windows": {"nsis": {"installMode": "currentUser", "languages":["SimpChinese","English"]}}
+  }
+}

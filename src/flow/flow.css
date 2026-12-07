@@ -1,0 +1,141 @@
+.flow-grid {
+  align-items: start;
+}
+.flow-grid .panel {
+  min-width: 0;
+}
+.flow-tools,
+.flow-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+}
+.flow-tools label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.flow-tools select {
+  max-width: 180px;
+}
+.flow-grid .flow-tools label {
+  flex: 1 1 122px;
+}
+.flow-grid .flow-tools label select {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+.flow-grid .flow-actions {
+  border-top: 1px solid #899cac38;
+}
+.flow-actions span {
+  margin-right: auto;
+}
+.flow-plot {
+  padding: 13px 32px 62px 91px;
+  user-select: none;
+}
+.flow-frame {
+  position: relative;
+  aspect-ratio: 1.38;
+  border-left: 1px solid #8297a9;
+  border-bottom: 1px solid #8297a9;
+}
+.flow-frame canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+.flow-gate {
+  position: absolute;
+  pointer-events: none;
+  border: 2px solid #ba6412;
+  background: #ed932014;
+}
+.flow-xtick,
+.flow-ytick,
+.flow-x,
+.flow-y {
+  position: absolute;
+  pointer-events: none;
+  white-space: nowrap;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.flow-xtick {
+  top: calc(100% + 7px);
+  transform: translateX(-50%);
+}
+.flow-ytick {
+  right: calc(100% + 7px);
+  transform: translateY(50%);
+}
+.flow-x {
+  left: 50%;
+  top: calc(100% + 28px);
+  transform: translateX(-50%);
+  font-size: 12px;
+}
+.flow-y {
+  top: 50%;
+  left: -73px;
+  transform: translate(-50%, -50%) rotate(-90deg);
+  font-size: 12px;
+}
+.flow-origin {
+  color: #b05a07;
+}
+.flow-results {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding: 18px;
+  font-size: 12px;
+}
+.flow-results strong {
+  display: block;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.flow-source {
+  padding: 18px;
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.flow-source p {
+  margin: 12px 0;
+}
+.flow-legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.flow-legend i {
+  width: 100px;
+  height: 7px;
+  border-radius: 7px;
+  background: linear-gradient(90deg, #8eb6d5, #2176bb, #088394, #8fba51, #cd6028);
+}
+@media (max-width: 560px) {
+  .flow-plot {
+    padding-left: 70px;
+  }
+  .flow-y {
+    left: -56px;
+  }
+  .flow-xtick,
+  .flow-ytick {
+    font-size: 10px;
+  }
+  .flow-xtick:nth-child(even) {
+    display: none;
+  }
+}

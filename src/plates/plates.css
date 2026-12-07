@@ -1,0 +1,146 @@
+.pa-grid {
+  font-variant-numeric: tabular-nums;
+  grid-template-columns: minmax(0, 1.8fr) minmax(340px, 1fr);
+}
+.pa-grid select {
+  max-width: 100%;
+  font-weight: 400;
+}
+.pa-grid header span,
+.pa-report span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.pa-full {
+  grid-column: 1/-1;
+}
+.pa-line,
+.pa-nav {
+  display: flex;
+  align-items: center;
+  gap: 7px 14px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  font-weight: 400;
+}
+.pa-nav {
+  gap: 6px;
+}
+.pa-nav input {
+  width: 110px;
+}
+.pa-line {
+  padding: 10px 16px;
+  color: var(--muted);
+}
+.pa-line b {
+  color: var(--text);
+}
+.pa-line i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 5px;
+}
+.pa-curve,
+.pa-plot {
+  display: block;
+  width: 100%;
+  max-width: 750px;
+  margin: auto;
+  color: var(--muted);
+  font-size: 13px;
+  fill: currentColor;
+}
+.pa-plot {
+  position: relative;
+}
+.pa-plot canvas {
+  display: block;
+  width: 100%;
+  cursor: crosshair;
+}
+.pa-plot svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.pa-curve circle {
+  cursor: pointer;
+}
+.pa-plate {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 3px;
+  padding: 14px 12px 8px;
+  max-width: 480px;
+  margin: auto;
+}
+.pa-plate button {
+  border-radius: 5px;
+  background: #e8f1f7;
+  color: #285473;
+  font-size: 11px;
+  padding: 0;
+  min-height: 22px;
+  aspect-ratio: 1;
+  border: 1px solid transparent;
+}
+.pa-plate button:disabled {
+  color: #9eacb6;
+  background: #f2f5f7;
+}
+.pa-plate button.pa-group {
+  background: var(--tint);
+  color: var(--accent);
+  border-color: #89c2b9;
+}
+.pa-plate button[aria-pressed='true'] {
+  background: var(--accent);
+  color: #fff;
+}
+.pa-grid .pa-table {
+  max-height: 340px;
+}
+.pa-table tbody tr {
+  cursor: pointer;
+  scroll-margin-top: 36px;
+}
+.pa-table tbody tr[aria-selected='true'] td {
+  background: var(--tint);
+}
+.pa-table td button {
+  background: none;
+  border: none;
+  color: var(--accent);
+  font-size: inherit;
+  padding: 0;
+  min-height: 18px;
+}
+.pa-report {
+  margin: 10px 14px 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.pa-report span {
+  margin-left: 8px;
+}
+@media (max-width: 980px) {
+  .work-grid.pa-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media print {
+  .pa-nav,
+  .pa-grid .pa-full header button {
+    display: none;
+  }
+  .pa-grid .pa-table {
+    max-height: none;
+  }
+}

@@ -1,0 +1,66 @@
+.trace-chart {
+  width: 100%;
+  display: block;
+  touch-action: none;
+  cursor: crosshair;
+  user-select: none;
+}
+.trace-chart text {
+  fill: var(--secondary);
+  font:
+    14px 'Segoe UI',
+    'Microsoft YaHei',
+    sans-serif;
+}
+.trace-buttons,
+.trace-window {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: end;
+}
+.trace-tip {
+  padding: 4px 16px 14px;
+  color: var(--secondary);
+  font-size: 12px;
+}
+.trace-window {
+  padding: 14px;
+  border-block: 1px solid var(--line);
+}
+.trace-window label {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  font-size: 12px;
+  min-width: 100px;
+}
+.trace-window input,
+.trace-window select {
+  width: 100%;
+  font-size: 14px;
+}
+.trace-values {
+  justify-content: space-around;
+  color: var(--secondary);
+  font-size: 12px;
+}
+.trace-values strong {
+  display: block;
+  color: var(--text);
+  font-size: 18px;
+}
+.trace-grid tr[aria-selected] {
+  cursor: pointer;
+}
+.microscope {
+  background: #0c1620;
+  display: grid;
+  place-items: center;
+}
+.microscope canvas {
+  width: min(100%, max(50vh, 460px));
+  height: auto;
+  cursor: crosshair;
+  image-rendering: pixelated;
+}
