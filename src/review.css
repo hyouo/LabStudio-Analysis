@@ -1,0 +1,125 @@
+.review-slot {
+  margin-left: auto;
+}
+.topline .review-open {
+  color: var(--accent);
+  background: var(--tint);
+  border-color: transparent;
+  height: 35px;
+  padding-inline: 14px;
+  font-weight: 600;
+}
+.review-dialog {
+  width: min(1120px, 94vw);
+  max-width: 96vw;
+  padding: 22px;
+  max-height: 90dvh;
+}
+.review-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.review-dialog header,
+.review-dialog footer,
+.review-scope {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex: none;
+}
+.review-dialog h2 {
+  font-size: 20px;
+}
+.review-scope > div {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.review-scope strong,
+.review-scope span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.review-scope span,
+.review-dialog footer {
+  color: var(--muted);
+  font-size: 13px;
+}
+.review-scope label {
+  position: relative;
+  flex: none;
+}
+.review-scope label svg {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  color: var(--muted);
+}
+.review-scope input[type='search'] {
+  padding-left: 34px;
+  width: 236px;
+  min-height: 36px;
+  border-radius: 10px;
+}
+.review-table {
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.review-table tr {
+  background: var(--panel);
+}
+.review-table td {
+  height: 41px;
+  padding-block: 4px;
+  max-width: 275px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: inherit;
+}
+.review-table th {
+  padding-block: 3px;
+}
+.review-table :is(th, td):last-child {
+  position: sticky;
+  right: 0;
+  width: 78px;
+  box-shadow: -1px 0 var(--line);
+  text-align: center;
+}
+.review-table :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  box-shadow: 1px 0 var(--line);
+}
+.review-table th:is(:first-child, :last-child) {
+  z-index: 2;
+}
+.review-dialog header button,
+.review-table button {
+  background: none;
+  border: 0;
+  padding-inline: 3px;
+}
+.review-table td button,
+.review-table th:not([aria-sort='none']) button {
+  color: var(--accent);
+}
+.review-table p {
+  padding: 40px;
+  text-align: center;
+}
+.review-dialog footer {
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+}
+.review-dialog footer span {
+  margin-right: auto;
+}
+.review-dialog footer button {
+  padding-inline: 14px;
+}

@@ -1,6 +1,7 @@
+import { Review } from '../Review'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { computeNiceTicks } from '../niceTicks'
-import { derivative, label, mainPeak, type Point, type Run, type Trace } from './model'
+import { derivative, label, mainPeak, replicateSummary, type Point, type Run, type Trace } from './model'
 import { readRdml } from './rdml'
 import { readTables } from './tables'
 import './qpcr.css'
@@ -44,7 +45,7 @@ function Plot({
   const peak = thermal && active ? mainPeak(active) : undefined
   const line = (curve: Point[], i: number) => {
     if (!curve.length) return null
-    const color = i === selected ? '#008981' : '#92a7bb'
+    const color = i === selected ? 'var(--accent)' : 'var(--curve)'
     if (curve.length === 1)
       return (
         <circle
@@ -97,7 +98,7 @@ function Plot({
       {curves.map((curve, i) => i !== selected && line(curve, i))}
       {active && line(active, selected)}
       {peak !== undefined && (
-        <line x1={px(peak)} x2={px(peak)} y1={25} y2={226} stroke="#cd7920" strokeDasharray="4 4" />
+        <line x1={px(peak)} x2={px(peak)} y1={25} y2={226} stroke="var(--point)" strokeDasharray="4 4" />
       )}
       {!active?.length && (
         <text x={270} y={15} textAnchor="middle">
@@ -176,21 +177,9 @@ function Results({ data }: { data: Run }) {
   const amps = useMemo(() => series.map((t) => t.amp), [series])
   const melting = useMemo(() => series.map((t) => derivative(t.melt)), [series])
   const peaks = useMemo(() => melting.map(mainPeak), [melting])
-  const same = series
-    .filter(
-      (t) =>
-        !t.excluded &&
-        t.sample &&
-        t.target === active.target &&
-        t.sample === active.sample &&
-        t.cq !== undefined,
-    )
-    .map((t) => t.cq!)
-  const mean = same.length ? same.reduce((a, b) => a + b, 0) / same.length : undefined
-  const sd =
-    same.length > 1 && mean !== undefined
-      ? Math.sqrt(same.reduce((s, v) => s + (v - mean) ** 2, 0) / (same.length - 1))
-      : undefined
+  const summaries = useMemo(() => replicateSummary(series), [series])
+  const summary = summaries.get(active)
+  const { mean, sd } = summary ?? {}
   const filtered = series.filter((t) =>
     (t.well + ' ' + t.sample).toLowerCase().includes(search.trim().toLowerCase()),
   )
@@ -209,6 +198,45 @@ function Results({ data }: { data: Run }) {
   const thermal = melting.some((c) => c.length)
   return (
     <>
+      <Review
+        title="逐孔复核"
+        read={() => ({
+          scope: [data.name, channel, target || '全部靶标'].filter(Boolean).join(' · '),
+          columns: [
+            '孔位',
+            '样品',
+            '通道',
+            '靶标',
+            '读数状态',
+            '来源 Cq',
+            '有效孔数',
+            '组均值',
+            '组 SD',
+            '来源 Tm (°C)',
+          ],
+          rows: series.map((t) => {
+            const group = summaries.get(t)
+            return {
+              cells: [
+                t.well,
+                t.sample,
+                t.channel,
+                t.target,
+                [t.cq === undefined ? '无 Cq' : '有 Cq', t.excluded ? '已排除' : '']
+                  .filter(Boolean)
+                  .join(' · '),
+                t.cq,
+                group?.n,
+                group?.mean,
+                group?.sd,
+                t.tm,
+              ],
+              current: t === active,
+              locate: () => choose(t),
+            }
+          }),
+        })}
+      />
       <div className="tools qp-controls">
         <label>
           通道{' '}
@@ -276,9 +304,9 @@ function Results({ data }: { data: Run }) {
               </span>
             )}
             {active.excluded && <span>来源已排除</span>}
-            {same.length > 1 && (
+            {(summary?.n ?? 0) > 1 && (
               <span>
-                同名样品 {same.length} 孔 · Cq 均值 <strong>{fmt(mean)}</strong> · SD{' '}
+                同名样品 {summary?.n ?? 0} 孔 · Cq 均值 <strong>{fmt(mean)}</strong> · SD{' '}
                 <strong>{fmt(sd)}</strong>
               </span>
             )}

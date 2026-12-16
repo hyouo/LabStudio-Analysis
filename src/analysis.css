@@ -47,7 +47,7 @@
 }
 .trace-values strong {
   display: block;
-  color: var(--text);
+  color: var(--accent);
   font-size: 18px;
 }
 .trace-grid tr[aria-selected] {
@@ -59,8 +59,31 @@
   place-items: center;
 }
 .microscope canvas {
-  width: min(100%, max(50vh, 460px));
+  max-height: max(240px, calc(100dvh - 370px));
+  max-width: 100%;
+  width: min(100%, max(240px, calc(100dvh - 370px)) * var(--image-ratio));
+  aspect-ratio: auto;
   height: auto;
   cursor: crosshair;
   image-rendering: pixelated;
+}
+@container (max-width: 960px) {
+  .trace-window {
+    padding: 9px;
+  }
+  .trace-window label {
+    min-width: 85px;
+  }
+  .trace-tip {
+    padding: 4px 10px 9px;
+  }
+  .trace-values {
+    gap: 10px;
+  }
+  .trace-values strong {
+    font-size: 15px;
+  }
+  .trace-chart text {
+    font-size: 17px;
+  }
 }

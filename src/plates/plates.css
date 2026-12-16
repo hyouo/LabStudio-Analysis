@@ -1,6 +1,6 @@
 .pa-grid {
   font-variant-numeric: tabular-nums;
-  grid-template-columns: minmax(0, 1.8fr) minmax(340px, 1fr);
+  grid-template-columns: minmax(0, 1.8fr) minmax(371px, 1fr);
 }
 .pa-grid select {
   max-width: 100%;
@@ -79,26 +79,26 @@
   margin: auto;
 }
 .pa-plate button {
-  border-radius: 5px;
-  background: #e8f1f7;
-  color: #285473;
-  font-size: 11px;
+  border-radius: 50%;
+  background: var(--subtle);
+  color: var(--text);
+  font-size: 10px;
   padding: 0;
-  min-height: 22px;
+  min-height: 0;
   aspect-ratio: 1;
-  border: 1px solid transparent;
+  border: 1px solid var(--line);
 }
 .pa-plate button:disabled {
-  color: #9eacb6;
-  background: #f2f5f7;
+  color: var(--dim);
+  background: var(--subtle);
 }
 .pa-plate button.pa-group {
   background: var(--tint);
   color: var(--accent);
-  border-color: #89c2b9;
+  border-color: var(--accent);
 }
 .pa-plate button[aria-pressed='true'] {
-  background: var(--accent);
+  background: var(--primary);
   color: #fff;
 }
 .pa-grid .pa-table {
@@ -130,7 +130,33 @@
 .pa-report span {
   margin-left: 8px;
 }
-@media (max-width: 980px) {
+@container (max-width: 940px) {
+  .work-grid.pa-grid {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 10px;
+  }
+  .pa-plate {
+    padding: 9px;
+    gap: 2px;
+  }
+  .pa-line,
+  .pa-report {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+  .pa-report {
+    margin: 4px 0;
+  }
+  .pa-report p {
+    display: inline-block;
+    margin-right: 8px;
+  }
+  .pa-curve,
+  .pa-plot {
+    font-size: 15px;
+  }
+}
+@container (max-width: 700px) {
   .work-grid.pa-grid {
     grid-template-columns: minmax(0, 1fr);
   }

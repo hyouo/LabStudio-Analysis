@@ -1,5 +1,6 @@
+import { Review } from './Review'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { components, otsu, summarize } from './objects'
+import { borderLabels, components, otsu, summarize } from './objects'
 import './analysis.css'
 
 async function decode(file: File, mask = false) {
@@ -75,14 +76,14 @@ export default function Imaging({ files }: { files: File[] }) {
           {error}
         </p>
       ) : image ? (
-        <Measurements {...image} />
+        <Measurements {...image} name={files[source].name} />
       ) : (
         <p>正在读取图像…</p>
       )}
     </>
   )
 }
-function Measurements({ frame, mask }: { frame: Frame; mask?: Frame }) {
+function Measurements({ frame, mask, name }: { frame: Frame; mask?: Frame; name: string }) {
   const { gray, width, height, pixels } = frame
   const [threshold, adjust] = useState(() => otsu(gray))
   const [minArea, setArea] = useState(mask ? 1 : 16),
@@ -120,6 +121,28 @@ function Measurements({ frame, mask }: { frame: Frame; mask?: Frame }) {
   }, [pixels, labels, width, height, item, show, rows])
   return (
     <div className="work-grid">
+      <Review
+        title="对象复核"
+        read={() => {
+          const edge = borderLabels(labels, width)
+          return {
+            scope:
+              name + ' · ' + (mask ? '标签图' : '灰度阈值 ' + threshold) + ' · 最小面积 ' + minArea + ' px²',
+            columns: ['对象', '位置', '面积 (px²)', '平均灰度 (8 bit)', '中心 X (px)', '中心 Y (px)'],
+            rows: rows.map((o) => ({
+              cells: ['#' + o.id, edge.has(o.id) ? '触及边缘' : '视野内', o.area, o.mean, o.x, o.y],
+              current: item?.id === o.id,
+              locate: () => {
+                select(o.id)
+                overlay(true)
+                table.current
+                  ?.querySelector('[data-object="' + o.id + '"]')
+                  ?.scrollIntoView({ block: 'center' })
+              },
+            })),
+          }
+        }}
+      />
       <section className="panel">
         <header>
           视野 · {width} × {height}
@@ -164,6 +187,7 @@ function Measurements({ frame, mask }: { frame: Frame; mask?: Frame }) {
             width={width}
             height={height}
             ref={canvas}
+            style={{ '--image-ratio': width / height } as React.CSSProperties}
             aria-label="图像测量视野"
             onClick={(e) => {
               const r = e.currentTarget.getBoundingClientRect()

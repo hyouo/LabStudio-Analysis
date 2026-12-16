@@ -1,3 +1,4 @@
+import { Review } from '../Review'
 import { useState } from 'react'
 import { computeNiceTicks } from '../niceTicks'
 import { loadBca, fitBca } from './bca-model'
@@ -43,7 +44,7 @@ function Curve({
         x2={x(max)}
         y1={y(predict(min))}
         y2={y(predict(max))}
-        stroke="#16968b"
+        stroke="var(--accent)"
         strokeWidth="2"
       />
       {points.map((p) => (
@@ -53,8 +54,8 @@ function Curve({
           cy={y(p.y)}
           r={selected === p.id ? 6 : 4}
           onClick={() => pick(p.id)}
-          fill={selected === p.id ? '#d97706' : '#2879bb'}
-          stroke="white"
+          fill={selected === p.id ? 'var(--point)' : 'var(--accent)'}
+          stroke="var(--panel)"
           strokeWidth=".8"
         >
           <title>
@@ -79,6 +80,42 @@ export default function Bca({ files }: { files: File[] }) {
   const labels = new Map(wells.map((w) => [w.id, [w.name, fmt(w.od)].filter(Boolean).join(' · ')]))
   return (
     <div className="work-grid pa-grid">
+      <Review
+        title={fit?.samples.length ? '复孔核对' : '孔位核对'}
+        read={() => {
+          if (fit?.samples.length)
+            return {
+              scope: plate.name + ' · 复孔统计 · 按稀释倍数折算',
+              columns: ['样品', '孔位', '孔数', '均值 (µg/mL)', 'SD (µg/mL)', 'CV (%)', '范围', '逐孔吸光度'],
+              rows: fit.samples.map((s) => ({
+                cells: [
+                  s.name,
+                  s.ids.join(' / '),
+                  s.ids.length,
+                  s.avg,
+                  s.sd,
+                  s.cv,
+                  s.extrapolated ? '含外推值' : '标准区间',
+                  s.ids.map((id) => id + ' ' + plate.wells.get(id)!.od).join(' / '),
+                ],
+                current: s === focus,
+                locate: () => pick(s.ids[0]),
+              })),
+            }
+          return {
+            scope: '各通道吸光度 · 按孔位对齐',
+            columns: ['孔位', ...data.map((p) => p.name)],
+            rows: [...new Set(data.flatMap((p) => [...p.wells.keys()]))].sort().map((id) => ({
+              cells: [id, ...data.map((p) => p.wells.get(id)?.od)],
+              current: current.id === id,
+              locate: () => {
+                if (!plate.wells.has(id)) change(data.findIndex((p) => p.wells.has(id)))
+                pick(id)
+              },
+            })),
+          }
+        }}
+      />
       <section className="panel">
         <header>
           <strong>{fit ? '标准曲线' : '逐孔吸光度'}</strong>

@@ -30,7 +30,7 @@
   max-width: none;
 }
 .flow-grid .flow-actions {
-  border-top: 1px solid #899cac38;
+  border-top: 1px solid var(--line);
 }
 .flow-actions span {
   margin-right: auto;
@@ -42,8 +42,8 @@
 .flow-frame {
   position: relative;
   aspect-ratio: 1.38;
-  border-left: 1px solid #8297a9;
-  border-bottom: 1px solid #8297a9;
+  border-left: 1px solid var(--dim);
+  border-bottom: 1px solid var(--dim);
 }
 .flow-frame canvas {
   display: block;
@@ -89,7 +89,7 @@
   font-size: 12px;
 }
 .flow-origin {
-  color: #b05a07;
+  color: var(--hint);
 }
 .flow-results {
   display: flex;
@@ -99,6 +99,7 @@
   font-size: 12px;
 }
 .flow-results strong {
+  color: var(--accent);
   display: block;
   font-size: 22px;
   font-variant-numeric: tabular-nums;
@@ -137,5 +138,24 @@
   }
   .flow-xtick:nth-child(even) {
     display: none;
+  }
+}
+@media (max-height: 710px) {
+  .flow-plot {
+    padding-top: 5px;
+    padding-bottom: 50px;
+  }
+  .flow-actions,
+  .flow-tools,
+  .flow-source,
+  .flow-results {
+    padding: 8px 10px;
+  }
+  .flow-frame {
+    max-height: min(43dvh, 295px);
+    margin: auto;
+  }
+  .flow-grid .flow-tools label {
+    flex-basis: 104px;
   }
 }

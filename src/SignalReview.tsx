@@ -1,6 +1,7 @@
+import { Review } from './Review'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { computeNiceTicks } from './niceTicks'
-import { measure, readCh, readJcamp, readTable, type Point, type Trace } from './signal'
+import { measure, windowReadings, readCh, readJcamp, readTable, type Point, type Trace } from './signal'
 import './analysis.css'
 
 const fmt = (n: number) => Number(n.toPrecision(7)).toString()
@@ -13,10 +14,12 @@ async function parse(file: File) {
     throw Error(file.name + ' · ' + (e as Error).message)
   }
 }
+type WindowSettings = { low: string; high: string; linear: boolean }
 export default function Signal({ files, ir }: { files: File[]; ir: boolean }) {
   const [traces, setTraces] = useState<Trace[]>([]),
     [error, fail] = useState('')
   const [index, select] = useState(0)
+  const [comparison, setComparison] = useState<WindowSettings>()
   useEffect(() => {
     Promise.all(files.map(parse)).then(
       (sets) => setTraces(sets.flat()),
@@ -35,7 +38,13 @@ export default function Signal({ files, ir }: { files: File[]; ir: boolean }) {
       <div className="tools">
         <label>
           {ir ? '光谱' : '进样'}
-          <select value={index} onChange={(e) => select(+e.target.value)}>
+          <select
+            value={index}
+            onChange={(e) => {
+              setComparison(undefined)
+              select(+e.target.value)
+            }}
+          >
             {traces.map((t, i) => (
               <option key={i} value={i}>
                 {t.name}　{t.unit}
@@ -45,17 +54,39 @@ export default function Signal({ files, ir }: { files: File[]; ir: boolean }) {
         </label>
         <span>{traces[index].points.length.toLocaleString()} 个采样点</span>
       </div>
-      <Analysis key={index} active={traces[index]} traces={traces} ir={ir} />
+      <Analysis
+        key={index}
+        active={traces[index]}
+        traces={traces}
+        ir={ir}
+        comparison={comparison}
+        locate={(n, settings) => {
+          setComparison(settings)
+          select(n)
+        }}
+      />
     </div>
   )
 }
-function Analysis({ active, traces, ir }: { active: Trace; traces: Trace[]; ir: boolean }) {
+function Analysis({
+  active,
+  traces,
+  ir,
+  comparison,
+  locate,
+}: {
+  active: Trace
+  traces: Trace[]
+  ir: boolean
+  comparison?: WindowSettings
+  locate: (i: number, settings?: WindowSettings) => void
+}) {
   const { points } = active,
     first = points[0].x,
     last = points.at(-1)!.x
-  const [low, setLow] = useState(String(first)),
-    [high, setHigh] = useState(String(last))
-  const [linear, setLinear] = useState(true),
+  const [low, setLow] = useState(comparison?.low ?? String(first)),
+    [high, setHigh] = useState(comparison?.high ?? String(last))
+  const [linear, setLinear] = useState(comparison?.linear ?? true),
     [overlay, show] = useState(true),
     [zoom, magnify] = useState(false)
   const [cursor, focus] = useState(0),
@@ -102,6 +133,46 @@ function Analysis({ active, traces, ir }: { active: Trace; traces: Trace[]; ir: 
   const inView = chosen.x >= left && chosen.x <= right
   return (
     <div className="work-grid trace-grid">
+      {result && (
+        <Review
+          title={ir ? '谱带对照' : '进样对照'}
+          read={() => ({
+            scope:
+              unit +
+              ' · ' +
+              low +
+              ' – ' +
+              high +
+              ' · ' +
+              (linear ? '端点连线' : '零基线') +
+              ' · 按响应单位分别比较',
+            columns: [
+              ir ? '谱块' : '进样',
+              '响应单位',
+              '范围',
+              '有符号积分',
+              '最大值位置',
+              '最大值',
+              '最小值位置',
+              '最小值',
+            ],
+            rows: windowReadings(traces, +low, +high, linear).map((row, i) => ({
+              cells: [
+                row.name,
+                row.unit,
+                row.area == null ? '未覆盖区间' : '已覆盖',
+                row.area,
+                row.peak?.x,
+                row.peak?.y,
+                row.trough?.x,
+                row.trough?.y,
+              ],
+              current: active === traces[i],
+              locate: row.area === undefined ? undefined : () => locate(i, { low, high, linear }),
+            })),
+          })}
+        />
+      )}
       <section className="panel">
         <header>
           {ir ? '红外光谱' : '色谱信号'}
@@ -141,7 +212,7 @@ function Analysis({ active, traces, ir }: { active: Trace; traces: Trace[]; ir: 
         >
           {y.ticks.map((v, i) => (
             <g key={i}>
-              <path d={'M82 ' + sy(v) + 'H745'} stroke="#e4ecef" />
+              <path d={'M82 ' + sy(v) + 'H745'} stroke="var(--line)" />
               <text x="72" y={sy(v) + 5} textAnchor="end">
                 {y.labels[i]}
               </text>
@@ -159,7 +230,7 @@ function Analysis({ active, traces, ir }: { active: Trace; traces: Trace[]; ir: 
             {active.unit || '信号'}
           </text>
           {lines.map((line, i) => (
-            <polyline key={i} points={path(line)} stroke="#9aaebb" fill="none" strokeWidth="1.4" />
+            <polyline key={i} points={path(line)} stroke="var(--dim)" fill="none" strokeWidth="1.4" />
           ))}
           {result && (
             <polygon
@@ -174,13 +245,14 @@ function Analysis({ active, traces, ir }: { active: Trace; traces: Trace[]; ir: 
                 ',' +
                 sy(linear ? result.window[0].y : 0)
               }
-              fill="#28a99030"
-              stroke="#0f9384"
+              fill="var(--accent)"
+              fillOpacity=".10"
+              stroke="var(--accent)"
               strokeDasharray="4 4"
             />
           )}
-          <polyline points={path(visible)} stroke="#086b79" fill="none" strokeWidth="1.8" />
-          {inView && <circle cx={sx(chosen.x)} cy={sy(chosen.y)} r="5" fill="#d07024" />}
+          <polyline points={path(visible)} stroke="var(--accent)" fill="none" strokeWidth="1.8" />
+          {inView && <circle cx={sx(chosen.x)} cy={sy(chosen.y)} r="5" fill="var(--point)" />}
         </svg>
         <p className="trace-tip">
           单击定位采样点，拖动选择积分区间。{overlay && !!others.length ? '灰线为同单位参照。' : ''}

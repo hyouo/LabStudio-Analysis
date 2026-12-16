@@ -3,10 +3,11 @@ import { createRoot } from 'react-dom/client'
 import {
   Activity,
   Aperture,
-  ArrowRight,
-  BarChart3,
+  House,
+  Moon,
+  Sun,
   ChartNoAxesCombined,
-  CircleDot,
+  ChevronDown,
   FilePlus2,
   FlaskConical,
   Grid2X2,
@@ -16,6 +17,9 @@ import {
   Waves,
   X,
 } from 'lucide-react'
+import { ReviewSlot } from './Review'
+import { Art, Welcome, WorkspacePicker } from './Start'
+import logo from '../src-tauri/icons/mark.svg'
 import './style.css'
 
 const modules = [
@@ -65,15 +69,6 @@ const modules = [
     entry: './Chrom.tsx',
   },
   {
-    id: 'ftir',
-    name: '红外光谱',
-    icon: Waves,
-    title: '谱带与特征峰',
-    accepts: '.jdx,.dx,.jcamp,.csv,.txt,.tsv',
-    hint: '可打开 JCAMP-DX 或双列波数与读数表。',
-    entry: './Infrared.tsx',
-  },
-  {
     id: 'image',
     name: '细胞图像',
     icon: Aperture,
@@ -82,7 +77,17 @@ const modules = [
     hint: '可同时选择原图和单通道标签图，或使用阈值分割。',
     entry: './Imaging.tsx',
   },
-]
+  {
+    id: 'ftir',
+    name: '红外光谱',
+    icon: Waves,
+    title: '谱带与特征峰',
+    accepts: '.jdx,.dx,.jcamp,.csv,.txt,.tsv',
+    hint: '可打开 JCAMP-DX 或双列波数与读数表。',
+    entry: './Infrared.tsx',
+  },
+] as const
+const allFormats = [...new Set(modules.flatMap((w) => w.accepts.split(',')))].join(',')
 const views = import.meta.glob<{ default: React.ComponentType<{ files: File[] }> }>([
   './*/index.tsx',
   './plates/*.tsx',
@@ -109,20 +114,69 @@ class Boundary extends Component<{ children: ReactNode }, { error?: string }> {
 
 type Session = { id: number; tool: number; files: File[] }
 function Studio() {
-  const [tool, setTool] = useState(0),
+  const [tool, setTool] = useState(-1),
     [sessions, setSessions] = useState<Session[]>([])
   const [active, setActive] = useState<number>(),
     [message, setMessage] = useState('')
-  const [compact, setCompact] = useState(false),
-    [drag, setDrag] = useState(false)
+  const [railOverride, setCompact] = useState<boolean>()
+  const [narrow, setNarrow] = useState(() => matchMedia('(max-width: 1120px)').matches)
+  useEffect(() => {
+    const media = matchMedia('(max-width: 1120px)')
+    const resize = () => setNarrow(media.matches)
+    media.addEventListener('change', resize)
+    return () => media.removeEventListener('change', resize)
+  }, [])
+  const compact = railOverride ?? (active != null && narrow)
+  const [drag, setDrag] = useState(false)
   const picker = useRef<HTMLInputElement>(null),
     sequence = useRef(0)
   const current = workspaces[tool],
     session = sessions.find((s) => s.id === active)
-  const Icon = current.icon
-  const tabs = useRef<HTMLDivElement>(null)
+  const [choice, setChoice] = useState<{ indices: number[]; files: File[] }>()
+  const [dark, setDark] = useState(() =>
+    localStorage.getItem('appearance')
+      ? localStorage.getItem('appearance') === 'dark'
+      : window.matchMedia('(prefers-color-scheme: dark)').matches,
+  )
   useEffect(() => {
-    tabs.current?.querySelector('.selected')?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+  }, [dark])
+  function toggleAppearance() {
+    localStorage.setItem('appearance', dark ? 'light' : 'dark')
+    setDark(!dark)
+  }
+  const tabs = useRef<HTMLDivElement>(null)
+  function activate(s: Session) {
+    setTool(s.tool)
+    setActive(s.id)
+    setMessage('')
+  }
+  const [reviewBar, setReviewBar] = useState<HTMLDivElement | null>(null)
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog[open]') || !(e.ctrlKey || e.metaKey) || e.altKey) return
+      if (e.key.toLowerCase() === 'o') {
+        e.preventDefault()
+        if (!e.repeat) picker.current?.click()
+      } else if (session && sessions.length > 1 && ['PageDown', 'PageUp'].includes(e.key)) {
+        e.preventDefault()
+        const delta = e.key === 'PageDown' ? 1 : -1
+        const next = sessions[(sessions.indexOf(session) + delta + sessions.length) % sessions.length]
+        activate(next)
+      }
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [session, sessions])
+  useEffect(() => {
+    const strip = tabs.current
+    if (!strip) return
+    const reveal = () =>
+      strip.querySelector('.selected')?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
+    const observer = new ResizeObserver(reveal)
+    observer.observe(strip)
+    reveal()
+    return () => observer.disconnect()
   }, [active])
   function select(index: number) {
     setTool(index)
@@ -131,14 +185,20 @@ function Studio() {
   }
   function open(files: File[]) {
     if (!files.length) return
-    const match = files.every((f) =>
-      current.accepts.split(',').some((ext) => f.name.toLowerCase().endsWith(ext)),
+    const indices = workspaces.flatMap((w, i) =>
+      files.every((f) => w.accepts.split(',').some((ext) => f.name.toLowerCase().endsWith(ext))) ? [i] : [],
     )
-    if (!match) {
-      setMessage('所选文件与当前工作台不匹配。请切换工作台或检查文件类型。')
+    if (!indices.length) {
+      setMessage('这些文件无法在同一工作台打开。请检查格式，或将不同实验的文件分开打开。')
       return
     }
-    const entry = { tool, files, id: ++sequence.current }
+    if (indices.includes(tool)) start(files, tool)
+    else if (indices.length === 1) start(files, indices[0])
+    else setChoice({ indices, files })
+  }
+  function start(files: File[], index: number) {
+    const entry = { tool: index, files, id: ++sequence.current }
+    setTool(index)
     setSessions((prev) => [...prev, entry])
     setActive(entry.id)
     setMessage('')
@@ -152,6 +212,7 @@ function Studio() {
   return (
     <div
       className={'shell' + (compact ? ' collapsed' : '')}
+      data-home={!current}
       onDragOver={(e) => {
         e.preventDefault()
         setDrag(true)
@@ -167,14 +228,22 @@ function Studio() {
     >
       <aside className="rail">
         <div className="brand">
-          <span>
-            <Activity size={23} />
-          </span>
+          <img src={logo} width="37" height="37" alt="" />
           <div>
             Lab Studio<small>ANALYSIS</small>
           </div>
         </div>
         <nav aria-label="分析工作台">
+          <button
+            title="工作台首页"
+            aria-label="工作台首页"
+            aria-pressed={!current}
+            onClick={() => select(-1)}
+          >
+            <House size={18} />
+            <span>工作台首页</span>
+          </button>
+          <small>工作台</small>
           {workspaces.map(({ name, icon: Symbol }, i) => (
             <button
               key={name}
@@ -196,47 +265,85 @@ function Studio() {
       </aside>
       <main className="stage">
         <div className="topline">
-          <button className="icon-btn" aria-label="切换导航栏" onClick={() => setCompact(!compact)}>
+          <button
+            className="icon-btn"
+            aria-label="切换导航栏"
+            title="切换导航栏"
+            aria-expanded={!compact}
+            onClick={() => setCompact(!compact)}
+          >
             <PanelLeft size={18} />
           </button>
-          <h1>{current.name}</h1>
-          <span>{current.title}</span>
+          {current && <Art id={current.id} />}
+          <h1>{current?.name ?? '工作台首页'}</h1>
+          {current && <span className="subtitle">{current.title}</span>}
           <input
             type="file"
             hidden
             multiple
             ref={picker}
-            accept={current.accepts}
+            accept={current?.accepts ?? allFormats}
             onChange={(e) => {
               open(Array.from(e.target.files ?? []))
               e.target.value = ''
             }}
           />
-          <button className="primary open-btn" onClick={() => picker.current?.click()}>
-            <FilePlus2 size={16} />
-            打开文件
+          <div className="review-slot" ref={setReviewBar} />
+          <button
+            className="icon-btn"
+            title={dark ? '切换浅色模式' : '切换深色模式'}
+            aria-label={dark ? '切换浅色模式' : '切换深色模式'}
+            onClick={toggleAppearance}
+          >
+            {dark ? <Sun size={18} /> : <Moon size={18} />}
           </button>
+          {current && (
+            <button
+              title="打开文件 (Ctrl+O)"
+              className="primary open-btn"
+              onClick={() => picker.current?.click()}
+            >
+              <FilePlus2 size={16} />
+              打开文件
+            </button>
+          )}
         </div>
         {sessions.length > 0 && (
-          <div ref={tabs} className="tabs" aria-label="已打开的分析">
-            {sessions.map((s) => (
-              <div key={s.id} className={s.id === active ? 'selected' : ''}>
-                <button
-                  title={s.files.map((f) => f.name).join(' · ')}
-                  onClick={() => {
-                    setTool(s.tool)
-                    setActive(s.id)
-                    setMessage('')
-                  }}
+          <div className="tab-bar">
+            <div ref={tabs} className="tabs" aria-label="已打开的分析">
+              {sessions.map((s) => (
+                <div key={s.id} className={s.id === active ? 'selected' : ''}>
+                  <button title={s.files.map((f) => f.name).join(' · ')} onClick={() => activate(s)}>
+                    <span>{s.files[0].name}</span>
+                    {s.files.length > 1 ? ' +' + (s.files.length - 1) : ''}
+                  </button>
+                  <button aria-label={'关闭 ' + s.files[0].name} onClick={() => close(s)}>
+                    <X size={14} />
+                  </button>
+                </div>
+              ))}
+            </div>
+            {sessions.length > 1 && (
+              <label className="choose-tab" title="切换文件">
+                <ChevronDown size={16} />
+                <select
+                  aria-label="切换文件"
+                  value={active ?? ''}
+                  onChange={(e) => activate(sessions.find((s) => s.id === Number(e.target.value))!)}
                 >
-                  <span>{s.files[0].name}</span>
-                  {s.files.length > 1 ? ' +' + (s.files.length - 1) : ''}
-                </button>
-                <button aria-label={'关闭 ' + s.files[0].name} onClick={() => close(s)}>
-                  <X size={14} />
-                </button>
-              </div>
-            ))}
+                  {!session && (
+                    <option value="" disabled>
+                      选择文件
+                    </option>
+                  )}
+                  {sessions.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {workspaces[s.tool].name} · {s.files.map((f) => f.name).join(' / ')}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
         )}
         {message && (
@@ -248,37 +355,26 @@ function Studio() {
           </div>
         )}
         {!session && (
-          <section className="welcome">
-            <div className="intro">
-              <span className="hero-icon">
-                <Icon size={33} />
-              </span>
-              <h2>{current.title}</h2>
-              <p>{current.hint}</p>
-              <button className="dropzone" onClick={() => picker.current?.click()}>
-                <FilePlus2 size={28} />
-                <strong>选择或拖入本地文件</strong>
-                <small>{current.accepts.replaceAll('.', '').toUpperCase().split(',').join('　 ')}</small>
-              </button>
-              <p className="footnote">文件只在本机读取。关闭页面或退出后，分析会话随之结束。</p>
-            </div>
-            <div className="other">
-              <h3>
-                <BarChart3 size={16} />
-                其他工作台
-              </h3>
-              {workspaces.map((w, i) =>
-                i === tool ? null : (
-                  <button key={w.id} onClick={() => select(i)}>
-                    <w.icon size={18} />
-                    <strong>{w.name}</strong>
-                    <span>{w.title}</span>
-                    <ArrowRight size={15} />
-                  </button>
-                ),
-              )}
-            </div>
-          </section>
+          <Welcome
+            current={current}
+            workspaces={workspaces}
+            choose={select}
+            open={() => picker.current?.click()}
+            guide={() => setChoice({ indices: workspaces.map((_, i) => i), files: [] })}
+          />
+        )}
+        {choice && (
+          <WorkspacePicker
+            workspaces={workspaces}
+            indices={choice.indices}
+            files={choice.files}
+            close={() => setChoice(undefined)}
+            choose={(i) => {
+              setChoice(undefined)
+              if (choice.files.length) start(choice.files, i)
+              else select(i)
+            }}
+          />
         )}
         {sessions.map((s) => {
           const { View } = workspaces[s.tool]
@@ -286,14 +382,26 @@ function Studio() {
             <div key={s.id} className="content" hidden={s.id !== active}>
               <Boundary>
                 <Suspense fallback={<p role="status">正在打开分析工作台…</p>}>
-                  <View files={s.files} />
+                  <ReviewSlot.Provider
+                    value={
+                      s.id === active && reviewBar
+                        ? { target: reviewBar, files: s.files.map((file) => file.name).join(' / ') }
+                        : null
+                    }
+                  >
+                    <View files={s.files} />
+                  </ReviewSlot.Provider>
                 </Suspense>
               </Boundary>
             </div>
           )
         })}
       </main>
-      {drag && <div className="drag-layer">在 {current.name} 中打开文件</div>}
+      {drag && (
+        <div className="drag-layer">
+          {current ? '在 ' + current.name + ' 中打开文件' : '松开以打开实验数据'}
+        </div>
+      )}
     </div>
   )
 }

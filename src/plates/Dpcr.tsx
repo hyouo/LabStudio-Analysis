@@ -1,3 +1,4 @@
+import { Review } from '../Review'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { loadDpcr, type Partition, type PartitionWell } from './dpcr-model'
 import { computeNiceTicks } from '../niceTicks'
@@ -126,13 +127,16 @@ function PartitionView({
   well,
   wells,
   open,
+  mode,
+  setMode,
 }: {
+  mode: number
+  setMode: (next: number) => void
   well: PartitionWell
   wells: PartitionWell[]
   open: (id: string) => void
 }) {
   const [index, pick] = useState(0)
-  const [mode, setMode] = useState(well.channels.length === 2 ? 0 : well.channels[0])
   const [search, setSearch] = useState('')
   const labels = new Map(wells.map((w) => [w.id, (w.sample || '') + ' · ' + count(w.rows.length)]))
   const page = Math.floor(index / pageSize),
@@ -278,8 +282,56 @@ function PartitionView({
 
 export default function Dpcr({ files }: { files: File[] }) {
   const { data, error } = useSource(files, loadDpcr)
-  const [id, open] = useState('')
+  const [{ id, channel }, choose] = useState<{ id: string; channel?: number }>({ id: '' })
   if (!data) return <p role={error ? 'alert' : 'status'}>{error || '正在读取分区…'}</p>
   const well = data.find((w) => w.id === id) ?? data[0]
-  return <PartitionView key={well.id} well={well} wells={data} open={open} />
+  return (
+    <>
+      <Review
+        title="分区报告"
+        read={() => ({
+          scope: data.length + ' 个孔 · 各通道共用同一孔的分区编号',
+          columns: [
+            '孔位',
+            '通道',
+            '样品',
+            '靶标',
+            '采集分区',
+            '阳性',
+            '阴性',
+            '来源浓度 (copies/µL)',
+            '判读来源',
+          ],
+          rows: data.flatMap((w) =>
+            w.channels.map((c) => {
+              const report = w.reports.get(c)
+              return {
+                cells: [
+                  w.id,
+                  c,
+                  report?.sample || w.sample,
+                  report?.target ?? (c === 1 ? w.target : undefined),
+                  w.rows.length,
+                  report?.positive,
+                  report?.negative,
+                  report?.concentration,
+                  report ? '来源文件' : '无对应报告',
+                ],
+                current: w === well && (!channel || channel === c),
+                locate: () => choose({ id: w.id, channel: c }),
+              }
+            }),
+          ),
+        })}
+      />
+      <PartitionView
+        key={well.id}
+        well={well}
+        wells={data}
+        mode={channel ?? (well.channels.length === 2 ? 0 : well.channels[0])}
+        setMode={(channel) => choose({ id: well.id, channel })}
+        open={(id) => choose({ id })}
+      />
+    </>
+  )
 }

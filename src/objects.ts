@@ -78,3 +78,17 @@ export function otsu(gray: Uint8Array) {
   }
   return threshold
 }
+
+export function borderLabels(labels: Uint32Array, width: number) {
+  const ids = new Set<number>()
+  for (let x = 0; x < width; x++) {
+    ids.add(labels[x])
+    ids.add(labels[labels.length - width + x])
+  }
+  for (let i = width; i < labels.length - width; i += width) {
+    ids.add(labels[i])
+    ids.add(labels[i + width - 1])
+  }
+  ids.delete(0)
+  return ids
+}

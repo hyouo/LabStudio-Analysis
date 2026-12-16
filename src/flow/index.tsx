@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Review } from '../Review'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { readFcs, summarize, type Sample, type Gate, type Axis } from './fcs'
 import { Plot, number } from './Plot'
 import './flow.css'
@@ -18,13 +19,31 @@ function centralRange(axis: Axis) {
   return min < max ? [min, max] : [axis.min, axis.max]
 }
 
-function View({ sample }: { sample: Sample }) {
-  const [x, setX] = useState(() => initialAxis(sample, 'FSC', 0))
-  const [y, setY] = useState(() => initialAxis(sample, 'SSC', Math.min(1, sample.channels.length - 1)))
-  const [asinh, setAsinh] = useState(false)
-  const [density, setDensity] = useState(true)
-  const [gate, setGate] = useState<Gate>()
-  const [zoom, setZoom] = useState<Gate>()
+type TubeState = {
+  x: number
+  y: number
+  asinh: boolean
+  density: boolean
+  gate?: Gate
+  zoom?: Gate
+  summary: (string | number | undefined)[]
+}
+type Session = {
+  files: File[]
+  index: number
+  select: (index: number) => void
+  memory: Map<number, TubeState>
+}
+function View({ sample, files, index, select, memory }: Session & { sample: Sample }) {
+  const saved = memory.get(index)
+  const [x, setX] = useState(() => saved?.x ?? initialAxis(sample, 'FSC', 0))
+  const [y, setY] = useState(
+    () => saved?.y ?? initialAxis(sample, 'SSC', Math.min(1, sample.channels.length - 1)),
+  )
+  const [asinh, setAsinh] = useState(saved?.asinh ?? false)
+  const [density, setDensity] = useState(saved?.density ?? true)
+  const [gate, setGate] = useState<Gate | undefined>(saved?.gate)
+  const [zoom, setZoom] = useState<Gate | undefined>(saved?.zoom)
   const data = useMemo(() => {
     try {
       return { a: sample.readChannel(x), b: sample.readChannel(y) }
@@ -36,6 +55,22 @@ function View({ sample }: { sample: Sample }) {
     if (!data.a || !data.b) return
     return summarize(data.a, data.b, gate)
   }, [data, gate])
+  useEffect(() => {
+    const summary = [
+      sample.count,
+      sample.channels[x].label,
+      sample.channels[y].label,
+      data.error ? '读取失败' : gate ? '矩形门' : '全部事件',
+      stats?.n,
+      stats ? (100 * stats.n) / sample.count : undefined,
+      gate?.left,
+      gate?.right,
+      gate?.low,
+      gate?.high,
+      sample.origin,
+    ]
+    memory.set(index, { x, y, asinh, density, gate, zoom, summary })
+  }, [sample, data, stats, x, y, asinh, density, gate, zoom, index, memory])
   const count = (v: number) => v.toLocaleString('en-US')
   const reset = () => {
     setGate(undefined)
@@ -68,6 +103,46 @@ function View({ sample }: { sample: Sample }) {
   )
   return (
     <div className="work-grid flow-grid">
+      <Review
+        title="跨管复核"
+        read={() => ({
+          scope: '各管使用各自的通道与门 · 占比以全管事件为分母',
+          columns: [
+            '试管',
+            '全管事件',
+            'X 通道',
+            'Y 通道',
+            '范围',
+            '选中事件',
+            '占全管 (%)',
+            'X 下限',
+            'X 上限',
+            'Y 下限',
+            'Y 上限',
+            '来源标识',
+          ],
+          rows: files.map((file, i) => ({
+            cells: [
+              file.name,
+              ...(memory.get(i)?.summary ?? [
+                undefined,
+                undefined,
+                undefined,
+                '未查看',
+                undefined,
+                undefined,
+                undefined,
+                undefined,
+                undefined,
+                undefined,
+                undefined,
+              ]),
+            ],
+            current: index === i,
+            locate: () => select(i),
+          })),
+        })}
+      />
       <section className="panel">
         <header>
           <strong>事件分布</strong>
@@ -195,7 +270,8 @@ function View({ sample }: { sample: Sample }) {
   )
 }
 
-function Tube({ file }: { file: File }) {
+function Tube(session: Session) {
+  const file = session.files[session.index]
   const [result, setResult] = useState<Sample | string>()
   useEffect(() => {
     let live = true
@@ -213,11 +289,12 @@ function Tube({ file }: { file: File }) {
   }, [file])
   if (typeof result === 'string') return <p role="alert">{result}</p>
   if (!result) return <p role="status">正在读取 FCS…</p>
-  return <View sample={result} />
+  return <View sample={result} {...session} />
 }
 
 export default function Flow({ files }: { files: File[] }) {
   const [index, setIndex] = useState(0)
+  const memory = useRef(new Map<number, TubeState>())
   if (!files.length) return <p>请打开 FCS 文件。</p>
   return (
     <>
@@ -233,10 +310,10 @@ export default function Flow({ files }: { files: File[] }) {
               ))}
             </select>
           </label>
-          <span>切换试管会重置当前矩形门</span>
+          <span>切换试管保留各管的通道、门与缩放</span>
         </div>
       )}
-      <Tube key={index} file={files[index]} />
+      <Tube key={index} files={files} index={index} select={setIndex} memory={memory.current} />
     </>
   )
 }

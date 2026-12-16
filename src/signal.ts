@@ -151,3 +151,10 @@ export function measure(points: Point[], lo: number, hi: number, linear: boolean
   if (linear) area -= ((hi - lo) * (a.y + b.y)) / 2
   return { area, peak, trough, window }
 }
+
+export function windowReadings(traces: Trace[], low: number, high: number, linear: boolean) {
+  return traces.map((t) => {
+    const result = measure(t.points, low, high, linear)
+    return { name: t.name, unit: t.unit, area: result?.area, peak: result?.peak, trough: result?.trough }
+  })
+}

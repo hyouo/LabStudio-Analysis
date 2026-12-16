@@ -74,3 +74,26 @@ export function mainPeak(points: Point[]) {
   if (first === 0 || last === points.length - 1 || last - first + 1 !== peaks.length) return
   return (points[first][0] + points[last][0]) / 2
 }
+
+export function replicateSummary(traces: Trace[]) {
+  const groups = new Map<string, Trace[]>()
+  for (const t of traces) {
+    if (!t.sample) continue
+    const key = JSON.stringify([t.channel, t.target, t.sample])
+    const members = groups.get(key) ?? []
+    members.push(t)
+    groups.set(key, members)
+  }
+  const results = new Map<Trace, { n: number; mean?: number; sd?: number }>()
+  for (const members of groups.values()) {
+    const values = members.flatMap((t) => (!t.excluded && t.cq !== undefined ? [t.cq] : []))
+    const n = values.length
+    const mean = n ? values.reduce((sum, v) => sum + v, 0) / n : undefined
+    const sd =
+      n > 1 && mean !== undefined
+        ? Math.sqrt(values.reduce((sum, v) => sum + (v - mean) ** 2, 0) / (n - 1))
+        : undefined
+    for (const t of members) results.set(t, { n, mean, sd })
+  }
+  return results
+}
