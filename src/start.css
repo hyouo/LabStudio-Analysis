@@ -81,7 +81,18 @@ kbd {
   opacity: 0.83;
   margin-left: 5px;
 }
+.welcome > h2 button {
+  font-size: 14px;
+  color: var(--accent);
+  border: 0;
+  padding: 0 6px;
+  background: none;
+  font-weight: 500;
+}
 .welcome > h2 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   margin: clamp(19px, 3.6dvh, 42px) 0 clamp(12px, 1.8dvh, 23px);
   font-size: clamp(19px, 1.6vw, 25px);
   letter-spacing: -0.025em;
@@ -121,7 +132,7 @@ kbd {
 [data-kind='ftir'] {
   --tone: #439fd4;
 }
-[data-kind='guide'] {
+[data-kind='stats'] {
   --tone: #539eff;
 }
 .instruments .tile {
@@ -258,4 +269,47 @@ kbd {
   .instruments .tile:hover {
     transform: none;
   }
+}
+.start-actions {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+.start-actions button {
+  min-height: 42px;
+  border-radius: 13px;
+  padding-inline: 18px;
+  font-size: 15px;
+}
+.station-picker textarea {
+  width: 100%;
+  height: clamp(120px, 35vh, 300px);
+  background: var(--subtle);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 12px;
+  padding: 12px;
+  resize: vertical;
+  font:
+    14px/1.6 Consolas,
+    monospace;
+}
+.station-start dialog p {
+  text-align: left;
+  max-width: none;
+}
+.station-start dialog h2 {
+  font-size: 20px;
+}
+.instrument.stats-icon {
+  background: url('./stats-icon.svg') center/contain no-repeat;
+}
+
+.topline .paste-btn {
+  height: 35px;
+  color: var(--accent);
+  background: var(--tint);
+  border-color: transparent;
+  font-weight: 600;
+  padding-inline: 14px;
 }

@@ -1,7 +1,19 @@
 import { Review } from './Review'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { computeNiceTicks } from './niceTicks'
-import { measure, windowReadings, readCh, readJcamp, readTable, type Point, type Trace } from './signal'
+import {
+  measure,
+  nearestIndex,
+  netReading,
+  sameUnit,
+  windowReadings,
+  readCh,
+  readJcamp,
+  readTable,
+  type Point,
+  type Trace,
+} from './signal'
+import { BandPanel, PeakPanel, SpectrumComparison, type SignalTarget } from './SignalAnalysis'
 import './analysis.css'
 
 const fmt = (n: number) => Number(n.toPrecision(7)).toString()
@@ -14,7 +26,7 @@ async function parse(file: File) {
     throw Error(file.name + ' · ' + (e as Error).message)
   }
 }
-type WindowSettings = { low: string; high: string; linear: boolean }
+type WindowSettings = { low: string; high: string; linear: boolean; point?: number }
 export default function Signal({ files, ir }: { files: File[]; ir: boolean }) {
   const [traces, setTraces] = useState<Trace[]>([]),
     [error, fail] = useState('')
@@ -88,8 +100,9 @@ function Analysis({
     [high, setHigh] = useState(comparison?.high ?? String(last))
   const [linear, setLinear] = useState(comparison?.linear ?? true),
     [overlay, show] = useState(true),
-    [zoom, magnify] = useState(false)
-  const [cursor, focus] = useState(0),
+    [zoom, magnify] = useState(comparison?.point !== undefined)
+  const [previous, remember] = useState<WindowSettings>()
+  const [cursor, focus] = useState(comparison?.point ?? 0),
     drag = useRef<number | null>(null)
   const chosen = points[cursor]
   const unit = ir ? '波数 / cm⁻¹' : '时间 / min'
@@ -97,7 +110,7 @@ function Analysis({
     () => (low && high ? measure(points, +low, +high, linear) : null),
     [points, low, high, linear],
   )
-  const others = traces.filter((t) => t !== active && t.unit === active.unit)
+  const others = traces.filter((t) => t !== active && sameUnit(t, active))
   const visible = zoom && result ? result.window : points
   const left = visible[0].x,
     right = visible.at(-1)!.x
@@ -121,21 +134,51 @@ function Analysis({
     pt.y = e.clientY
     const u = pt.matrixTransform(svg.getScreenCTM()!.inverse()).x
     const v = x.domain[0] + ((u - 82) / 663) * (x.domain[1] - x.domain[0])
-    let a = 0,
-      b = points.length - 1
-    while (a < b) {
-      const mid = (a + b) >> 1
-      if (points[mid].x < v) a = mid + 1
-      else b = mid
+    return nearestIndex(points, v)
+  }
+  function locateSignal(target: SignalTarget) {
+    const samples = target.trace.points
+    let point = nearestIndex(samples, target.x)
+    if (samples[point].x < target.lo) point++
+    else if (samples[point].x > target.hi) point--
+    const next = {
+      low: String(target.lo),
+      high: String(target.hi),
+      linear: target.linear,
+      point,
     }
-    return a > 0 && Math.abs(points[a - 1].x - v) < Math.abs(points[a].x - v) ? a - 1 : a
+    if (target.trace !== active) {
+      locate(traces.indexOf(target.trace), next)
+      return
+    }
+    if (target.lo !== +low || target.hi !== +high) remember({ low, high, linear })
+    setLow(next.low)
+    setHigh(next.high)
+    setLinear(next.linear)
+    focus(next.point)
+    magnify(true)
   }
   const inView = chosen.x >= left && chosen.x <= right
+  const panel = {
+    trace: active,
+    points: result?.window ?? points,
+    linear,
+    selected: chosen,
+    locate: locateSignal,
+  }
   return (
     <div className="work-grid trace-grid">
       {result && (
         <Review
           title={ir ? '谱带对照' : '进样对照'}
+          analyses={
+            ir
+              ? [
+                  { title: '峰谷检索', panel: <BandPanel {...panel} /> },
+                  { title: '谱形比较', panel: <SpectrumComparison {...panel} traces={traces} /> },
+                ]
+              : [{ title: '多峰分析', panel: <PeakPanel {...panel} /> }]
+          }
           read={() => ({
             scope:
               unit +
@@ -273,10 +316,24 @@ function Analysis({
               <option value="zero">零基线</option>
             </select>
           </label>
+          {previous && (
+            <button
+              onClick={() => {
+                setLow(previous.low)
+                setHigh(previous.high)
+                setLinear(previous.linear)
+                remember(undefined)
+                magnify(true)
+              }}
+            >
+              返回分峰范围
+            </button>
+          )}
           <button
             onClick={() => {
               setLow(String(first))
               setHigh(String(last))
+              remember(undefined)
               magnify(false)
             }}
           >
@@ -290,16 +347,23 @@ function Analysis({
         ) : (
           <div className="metrics trace-values">
             <div>
-              有符号积分<strong>{fmt(result.area)}</strong>
+              有符号积分 · {(active.unit || '响应') + (ir ? '·cm⁻¹' : '·min')}
+              <strong>{fmt(result.area)}</strong>
             </div>
             <div>
-              最大值 · {fmt(result.peak.x)}
+              原始最大值 · {fmt(result.peak.x)}
               <strong>{fmt(result.peak.y)}</strong>
             </div>
             <div>
-              最小值 · {fmt(result.trough.x)}
+              原始最小值 · {fmt(result.trough.x)}
               <strong>{fmt(result.trough.y)}</strong>
             </div>
+            {linear && chosen.x >= +low && chosen.x <= +high && (
+              <div>
+                选中点净读数 · {fmt(chosen.x)}
+                <strong>{fmt(netReading(result.window, chosen))}</strong>
+              </div>
+            )}
           </div>
         )}
       </section>

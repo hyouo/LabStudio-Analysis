@@ -1,38 +1,11 @@
 import { readWorkbook } from '../workbook'
-import { finite, ordered, reported, run, wellName, type Point, type Trace } from './model'
+import { delimited } from '../delimited'
+import { exclusionFlag, finite, ordered, reported, run, wellName, type Point, type Trace } from './model'
 
 type Cell = string | number | null
 type Table = { name: string; rows: Cell[][] }
 const text = (v: Cell | undefined) => String(v ?? '').trim()
 const lower = (v: Cell | undefined) => text(v).toLowerCase()
-
-function delimited(input: string) {
-  const data = input.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
-  const sep = data.split('\n', 1)[0].includes('\t') ? '\t' : ','
-  const rows: string[][] = []
-  let row: string[] = [],
-    token = '',
-    quoted = false
-  for (let i = 0; i < data.length; i++) {
-    const c = data[i]
-    if (c === '"') {
-      if (quoted && data[i + 1] === '"') {
-        token += '"'
-        i++
-      } else quoted = !quoted
-    } else if (!quoted && (c === sep || c === '\n')) {
-      row.push(token)
-      token = ''
-      if (c === '\n') {
-        rows.push(row)
-        row = []
-      }
-    } else token += c
-  }
-  if (quoted) throw Error('结果表中的引号未闭合。')
-  if (token || row.length) rows.push([...row, token])
-  return rows
-}
 
 function collectTables(tables: Table[]) {
   const traces: Trace[] = []
@@ -70,8 +43,9 @@ function collectTables(tables: Table[]) {
       const well = wellName(get('well'))
       if (!well) throw Error('无法识别结果表中的孔号 ' + get('well'))
       const sample = get('sample') || get('sample name')
-      const target = get('target'),
-        channel = get('fluor') || get('channel')
+      const target = get('target') || get('target name') || get('gene name'),
+        channel = get('fluor') || get('channel') || get('reporter')
+      const excluded = ['exclude', 'excluded', 'omit', 'omitted'].some((key) => exclusionFlag(get(key), well))
       const cq = reported(get('cq') || get('ct'), well),
         tm = reported(get('melt temp'), well)
       const key = JSON.stringify([well, channel.toLowerCase(), target])
@@ -80,7 +54,7 @@ function collectTables(tables: Table[]) {
       const prior = traces.find(
         (t) => t.well === well && lower(t.channel) === lower(channel) && t.target === target,
       )
-      if (!prior) traces.push({ well, channel, sample, target, cq, tm, amp: [], melt: [] })
+      if (!prior) traces.push({ well, channel, sample, target, cq, tm, excluded, amp: [], melt: [] })
       else {
         if (
           prior.sample !== sample ||
@@ -90,6 +64,7 @@ function collectTables(tables: Table[]) {
           throw Error(well + ' 的结果在多张表中不一致。')
         prior.cq ??= cq
         prior.tm ??= tm
+        prior.excluded ||= excluded
       }
     }
   }

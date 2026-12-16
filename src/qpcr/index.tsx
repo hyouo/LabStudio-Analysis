@@ -1,4 +1,5 @@
 import { Review } from '../Review'
+import { CqAnalysis } from './CqAnalysis'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { computeNiceTicks } from '../niceTicks'
 import { derivative, label, mainPeak, replicateSummary, type Point, type Run, type Trace } from './model'
@@ -115,12 +116,14 @@ function Plate({
   columns,
   active,
   choose,
+  range,
 }: {
   series: Trace[]
   rows: number
   columns: number
   active: Trace
   choose: (trace: Trace) => void
+  range?: { min: number; max: number }
 }) {
   const positions = new Map(series.map((t) => [t.well, t]))
   return (
@@ -135,14 +138,32 @@ function Plate({
           {Array.from({ length: columns }, (_, c) => {
             const well = label(r, c),
               t = positions.get(well)
+            const intensity =
+              range && t?.cq !== undefined && !t.excluded
+                ? (100 * (t.cq - range.min)) / (range.max - range.min)
+                : undefined
             return (
               <button
                 key={well}
                 aria-label={well}
+                style={
+                  intensity === undefined
+                    ? undefined
+                    : { background: 'color-mix(in srgb, var(--cq-high) ' + intensity + '%, var(--cq-low))' }
+                }
                 disabled={!t}
                 aria-pressed={t === active}
                 className={t?.excluded ? 'qp-excluded' : t?.cq !== undefined ? 'qp-reported' : ''}
-                title={t ? well + ' · ' + (t.sample || '未标注') + ' · Cq ' + fmt(t.cq) : well + ' · 无记录'}
+                title={
+                  t
+                    ? well +
+                      ' · ' +
+                      (t.sample || '未标注') +
+                      ' · Cq ' +
+                      fmt(t.cq) +
+                      (t.excluded ? ' · 已排除' : '')
+                    : well + ' · 无记录'
+                }
                 onClick={() => t && choose(t)}
               />
             )
@@ -160,6 +181,7 @@ function Results({ data }: { data: Run }) {
     (data.traces.find((t) => t.cq !== undefined && !t.excluded) ?? data.traces[0]).well,
   )
   const [search, setSearch] = useState('')
+  const [heatmap, setHeatmap] = useState(false)
   const table = useRef<HTMLDivElement>(null)
   const channels = distinct(data.traces.map((t) => t.channel))
   const records = useMemo(() => data.traces.filter((t) => t.channel === channel), [data, channel])
@@ -172,6 +194,10 @@ function Results({ data }: { data: Run }) {
     [records, target],
   )
   const hasTm = series.some((t) => t.tm !== undefined)
+  const readings = series.flatMap((t) => (!t.excluded && t.cq !== undefined ? [t.cq] : []))
+  const min = Math.min(...readings),
+    max = Math.max(...readings)
+  const range = heatmap && max > min ? { min, max } : undefined
   const active = series.find((t) => t.well === well) ?? series[0]
   const index = series.indexOf(active)
   const amps = useMemo(() => series.map((t) => t.amp), [series])
@@ -195,13 +221,32 @@ function Results({ data }: { data: Run }) {
     })
   }
   const fromPlot = (i: number) => choose(series[i])
+  function locateTrace(t: Trace) {
+    if (!series.includes(t)) {
+      const names = distinct(
+        data.traces.filter((record) => record.channel === t.channel).map((record) => record.target),
+      )
+      setChannel(t.channel)
+      setTargetIndex(names.indexOf(t.target))
+    }
+    choose(t)
+  }
   const thermal = melting.some((c) => c.length)
   return (
     <>
       <Review
         title="逐孔复核"
+        analyses={[
+          { title: 'Cq 汇总', panel: <CqAnalysis data={data} active={active} choose={locateTrace} /> },
+          {
+            title: 'Cq 差值',
+            panel: <CqAnalysis data={data} active={active} choose={locateTrace} compare />,
+          },
+        ]}
         read={() => ({
-          scope: [data.name, channel, target || '全部靶标'].filter(Boolean).join(' · '),
+          scope: [data.name, channel, target === undefined ? '全部靶标' : target || '未标注靶标']
+            .filter(Boolean)
+            .join(' · '),
           columns: [
             '孔位',
             '样品',
@@ -274,7 +319,7 @@ function Results({ data }: { data: Run }) {
           </select>
         </label>
         <span>
-          {series.length} 孔 · {series.filter((t) => !t.excluded && t.cq !== undefined).length} 孔有 Cq
+          {series.length} 孔 · {readings.length} 孔有 Cq
         </span>
       </div>
       <div className="qp-content">
@@ -315,6 +360,16 @@ function Results({ data }: { data: Run }) {
         <section className="panel">
           <header>
             {data.columns === 12 ? '96' : '384'} 孔板<span>{active.well}</span>
+            {max > min && (
+              <button
+                className="qp-heatmap"
+                aria-pressed={heatmap}
+                onClick={() => setHeatmap(!heatmap)}
+                title="使用当前显示范围内未排除的 Cq 最小值和最大值着色"
+              >
+                Cq 色阶
+              </button>
+            )}
           </header>
           <div className="qp-board">
             <Plate
@@ -323,10 +378,19 @@ function Results({ data }: { data: Run }) {
               series={series}
               active={active}
               choose={choose}
+              range={range}
             />
           </div>
           <div className="qp-legend">
-            <span>有 Cq</span>
+            {range ? (
+              <b className="qp-range">
+                Cq {Number(min.toPrecision(4))}
+                <i />
+                {Number(max.toPrecision(4))}
+              </b>
+            ) : (
+              <span>有 Cq</span>
+            )}
             <span>未报告</span>
             <span>已排除</span>
           </div>

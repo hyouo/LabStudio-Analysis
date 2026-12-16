@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="body">
+      <stop stop-color="#0b83fa"/><stop offset=".1" stop-color="#7fcfff"/><stop offset=".35" stop-color="#22b6ff"/>
+      <stop offset=".76" stop-color="#195bea"/><stop offset=".9" stop-color="#0736ba"/><stop offset="1" stop-color="#30aaff"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2=".35" y2="1">
+      <stop stop-color="white" stop-opacity=".2"/><stop offset=".35" stop-color="#71faff" stop-opacity=".6"/>
+      <stop offset=".42" stop-color="white" stop-opacity=".2"/><stop offset=".9" stop-color="#085aff" stop-opacity=".4"/>
+      <stop offset="1" stop-color="#69cfff" stop-opacity=".9"/>
+    </linearGradient>
+    <linearGradient id="cap" x1="0" x2=".35" y1="0" y2="1">
+      <stop stop-color="#f0ffff"/><stop offset=".6" stop-color="#89dcff"/><stop offset="1" stop-color="#bdffff"/>
+    </linearGradient>
+    <radialGradient id="shadow"><stop stop-color="#0d4bb9" stop-opacity=".4"/><stop offset="1" stop-color="#48a9ff" stop-opacity="0"/></radialGradient>
+  </defs>
+  <ellipse fill="url(#shadow)" cx="50" cy="88" rx="50" ry="9"/>
+    <g transform="translate(9,52)">
+      <rect x="1" y="5" width="23" height="30" rx="5" fill="url(#body)" stroke="#0966db" stroke-opacity=".58"/>
+      <rect x="3" y="6" width="19" height="27" rx="4" fill="url(#shine)" stroke="white" stroke-width="1.5" stroke-opacity=".78"/>
+      <ellipse cx="12.5" cy="32" rx="10" ry="3.5" fill="#1537ad" opacity=".35"/>
+      <ellipse cx="12.5" cy="5" rx="11.5" ry="4.8" fill="url(#cap)" stroke="#489eff"/>
+      <ellipse cx="13" cy="5.4" rx="9.8" ry="3.3" fill="none" stroke="#f2ffff" stroke-width="1.2"/>
+      <path d="M6 12v14" stroke="white" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>
+    </g>
+    <g transform="translate(37,31)">
+      <rect x="1" y="5" width="23" height="51" rx="5" fill="url(#body)" stroke="#0966db" stroke-opacity=".58"/>
+      <rect x="3" y="6" width="19" height="48" rx="4" fill="url(#shine)" stroke="white" stroke-width="1.5" stroke-opacity=".78"/>
+      <ellipse cx="12.5" cy="53" rx="10" ry="3.5" fill="#1537ad" opacity=".35"/>
+      <ellipse cx="12.5" cy="5" rx="11.5" ry="4.8" fill="url(#cap)" stroke="#489eff"/>
+      <ellipse cx="13" cy="5.4" rx="9.8" ry="3.3" fill="none" stroke="#f2ffff" stroke-width="1.2"/>
+      <path d="M6 12v35" stroke="white" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>
+    </g>
+    <g transform="translate(65,9)">
+      <rect x="1" y="5" width="23" height="73" rx="5" fill="url(#body)" stroke="#0966db" stroke-opacity=".58"/>
+      <rect x="3" y="6" width="19" height="70" rx="4" fill="url(#shine)" stroke="white" stroke-width="1.5" stroke-opacity=".78"/>
+      <ellipse cx="12.5" cy="75" rx="10" ry="3.5" fill="#1537ad" opacity=".35"/>
+      <ellipse cx="12.5" cy="5" rx="11.5" ry="4.8" fill="url(#cap)" stroke="#489eff"/>
+      <ellipse cx="13" cy="5.4" rx="9.8" ry="3.3" fill="none" stroke="#f2ffff" stroke-width="1.2"/>
+      <path d="M6 12v57" stroke="white" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>
+    </g>
+</svg>

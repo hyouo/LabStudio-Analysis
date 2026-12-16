@@ -2,6 +2,7 @@ import React, { Component, Suspense, useEffect, useRef, useState, type ReactNode
 import { createRoot } from 'react-dom/client'
 import {
   Activity,
+  ChartColumn,
   Aperture,
   House,
   Moon,
@@ -18,7 +19,8 @@ import {
   X,
 } from 'lucide-react'
 import { ReviewSlot } from './Review'
-import { Art, Welcome, WorkspacePicker } from './Start'
+import { SendToStats } from './Results'
+import { Art, PasteData, Welcome, WorkspacePicker } from './Start'
 import logo from '../src-tauri/icons/mark.svg'
 import './style.css'
 
@@ -47,7 +49,7 @@ const modules = [
     icon: Grid2X2,
     title: '分区振幅与分类',
     accepts: '.csv,.tsv,.txt,.qlp',
-    hint: '选择振幅文件，可同时选择配套的结果表。',
+    hint: '选择振幅表、分区报告或同一板的配套文件。也可单独打开 QLP。',
     entry: './plates/Dpcr.tsx',
   },
   {
@@ -86,6 +88,15 @@ const modules = [
     hint: '可打开 JCAMP-DX 或双列波数与读数表。',
     entry: './Infrared.tsx',
   },
+  {
+    id: 'stats',
+    name: '统计分析',
+    icon: ChartColumn,
+    title: '分组、检验与回归',
+    accepts: '.xlsx,.csv,.tsv,.txt',
+    hint: '打开有表头的 Excel、CSV 或制表符分隔表。也可粘贴电子表格中的数据。',
+    entry: './Statistics.tsx',
+  },
 ] as const
 const allFormats = [...new Set(modules.flatMap((w) => w.accepts.split(',')))].join(',')
 const views = import.meta.glob<{ default: React.ComponentType<{ files: File[] }> }>([
@@ -94,6 +105,7 @@ const views = import.meta.glob<{ default: React.ComponentType<{ files: File[] }>
   './Chrom.tsx',
   './Infrared.tsx',
   './Imaging.tsx',
+  './Statistics.tsx',
 ])
 const workspaces = modules.map((m) => ({ ...m, View: React.lazy(views[m.entry]) }))
 class Boundary extends Component<{ children: ReactNode }, { error?: string }> {
@@ -197,11 +209,22 @@ function Studio() {
     else setChoice({ indices, files })
   }
   function start(files: File[], index: number) {
-    const entry = { tool: index, files, id: ++sequence.current }
+    const sets = workspaces[index].id === 'stats' ? files.map((f) => [f]) : [files]
+    const entries = sets.map((files) => ({ tool: index, files, id: ++sequence.current }))
     setTool(index)
-    setSessions((prev) => [...prev, entry])
-    setActive(entry.id)
+    setSessions((prev) => [...prev, ...entries])
+    setActive(entries[0].id)
     setMessage('')
+  }
+  function paste(contents: string) {
+    start(
+      [
+        new File([contents], '粘贴数据-' + (sequence.current + 1) + '.tsv', {
+          type: 'text/tab-separated-values',
+        }),
+      ],
+      tool,
+    )
   }
   function close(s: Session) {
     const rest = sessions.filter((x) => x !== s)
@@ -289,6 +312,7 @@ function Studio() {
             }}
           />
           <div className="review-slot" ref={setReviewBar} />
+          {session && current.id === 'stats' && <PasteData paste={paste} />}
           <button
             className="icon-btn"
             title={dark ? '切换浅色模式' : '切换深色模式'}
@@ -357,6 +381,7 @@ function Studio() {
         {!session && (
           <Welcome
             current={current}
+            paste={paste}
             workspaces={workspaces}
             choose={select}
             open={() => picker.current?.click()}
@@ -389,7 +414,19 @@ function Studio() {
                         : null
                     }
                   >
-                    <View files={s.files} />
+                    <SendToStats.Provider
+                      value={
+                        workspaces[s.tool].id === 'stats'
+                          ? null
+                          : (table) =>
+                              start(
+                                [table],
+                                workspaces.findIndex((w) => w.id === 'stats'),
+                              )
+                      }
+                    >
+                      <View files={s.files} />
+                    </SendToStats.Provider>
                   </ReviewSlot.Provider>
                 </Suspense>
               </Boundary>

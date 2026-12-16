@@ -1,8 +1,8 @@
 import { readWorkbook } from '../workbook'
-import { table, wellId } from './shared'
+import { table, wellId } from './plate-data.ts'
+import type { Well } from './bca-stats'
 
-type Well = { id: string; od: number; role?: string; name?: string; standard?: number; dilution?: number }
-type Plate = { name: string; wells: Map<string, Well>; wavelength: number }
+export type Plate = { name: string; wells: Map<string, Well>; wavelength: number }
 
 export async function loadBca(files: File[]) {
   const books = files.filter((f) => /\.xlsx$/i.test(f.name))
@@ -82,50 +82,4 @@ function assign(plate: Plate, text: string) {
       well.dilution = dilution
     }
   }
-}
-
-const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
-export function fitBca(rows: Well[]) {
-  const blanks = rows.filter((w) => w.role === 'blank')
-  const std = rows.filter((w) => w.role === 'std')
-  if (!blanks.length || new Set(std.map((w) => w.standard)).size < 2) return
-  const blank = mean(blanks.map((w) => w.od))
-  const points = std.map((w) => ({ id: w.id, x: w.od - blank, y: w.standard! }))
-  const xs = points.map((p) => p.x)
-  const x0 = mean(xs),
-    y0 = mean(points.map((p) => p.y))
-  const xx = points.reduce((s, p) => s + (p.x - x0) ** 2, 0)
-  const yy = points.reduce((s, p) => s + (p.y - y0) ** 2, 0)
-  const xy = points.reduce((s, p) => s + (p.x - x0) * (p.y - y0), 0)
-  if (xx <= 0 || yy <= 0 || xy <= 0) return
-  const slope = xy / xx,
-    offset = y0 - slope * x0
-  const predict = (x: number) => offset + slope * x
-  const groups = new Map<string, Well[]>()
-  for (const w of rows) {
-    if (w.role !== 'sample') continue
-    const group = groups.get(w.name!) ?? []
-    group.push(w)
-    groups.set(w.name!, group)
-  }
-  const min = Math.min(...xs),
-    max = Math.max(...xs)
-  const samples = Array.from(groups, ([name, wells]) => {
-    const signals = wells.map((w) => w.od - blank)
-    const values = wells.map((w, i) => predict(signals[i]) * w.dilution!)
-    const avg = mean(values)
-    const sd =
-      values.length > 1
-        ? Math.sqrt(values.reduce((s, x) => s + (x - avg) ** 2, 0) / (values.length - 1))
-        : undefined
-    return {
-      name,
-      ids: wells.map((w) => w.id),
-      avg,
-      sd,
-      cv: sd !== undefined && avg > 0 ? (100 * sd) / avg : undefined,
-      extrapolated: signals.some((x) => x < min || x > max),
-    }
-  })
-  return { blank, points, slope, offset, predict, r2: (xy * xy) / (xx * yy), min, max, samples }
 }

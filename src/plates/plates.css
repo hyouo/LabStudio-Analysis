@@ -130,7 +130,13 @@
 .pa-report span {
   margin-left: 8px;
 }
+.pa-grid .pa-report-table {
+  max-height: max(340px, calc(100dvh - 200px));
+}
 @container (max-width: 940px) {
+  .pa-report-table :is(td, th) {
+    padding-inline: 5px;
+  }
   .work-grid.pa-grid {
     grid-template-columns: minmax(0, 1fr) 320px;
     gap: 10px;

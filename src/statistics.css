@@ -1,0 +1,156 @@
+.sheet-options input[type='number'] {
+  width: 78px;
+}
+.sheet-options > span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.sheet-options > span:last-child {
+  margin-left: auto;
+}
+.stats-panel.review-dialog {
+  width: 100%;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  height: calc(100% - 48px);
+  max-height: none;
+  min-height: 428px;
+  gap: 16px;
+}
+.stats-panel .analysis-body {
+  flex: 1;
+}
+.stats-panel .analysis-tabs {
+  align-self: start;
+}
+.box-chart {
+  padding: 6px 10px 6px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.box-row {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(72px, 15%) 1fr minmax(65px, 10%);
+  align-items: center;
+  min-height: 33px;
+}
+.box-row span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
+}
+.box-row span:last-child {
+  text-align: left;
+}
+.box-row div {
+  position: relative;
+  height: 22px;
+}
+.box-row :is(i, b, em) {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.box-row i {
+  background: linear-gradient(transparent calc(50% - 0.75px), var(--dim) 0 calc(50% + 0.75px), transparent 0);
+  border-inline: 1.5px solid var(--dim);
+  height: 12px;
+}
+.box-row b {
+  height: 19px;
+  background: var(--curve);
+  border-radius: 4px;
+  min-width: 1px;
+}
+.box-row em {
+  background: var(--accent);
+  height: 22px;
+  width: 3px;
+  border-radius: 2px;
+  margin-left: -1.5px;
+}
+.box-key {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 6px 11% 0 16%;
+  font-size: 12px;
+  gap: 10px;
+}
+.fit-chart {
+  display: block;
+  width: 100%;
+  max-height: clamp(140px, 25vh, 300px);
+  font:
+    13px 'Segoe UI',
+    sans-serif;
+  fill: var(--muted);
+}
+@container (max-width:940px) {
+  .stats-panel.review-dialog {
+    padding: 12px;
+    gap: 12px;
+  }
+  .stats-panel .analysis-tabs button {
+    padding-inline: 12px;
+  }
+}
+@media (max-height: 730px) {
+  .stats-panel .analysis-body {
+    gap: 6px;
+  }
+  .stats-panel .review-table {
+    min-height: 86px;
+    flex-basis: 86px;
+  }
+  .stats-panel .analysis-note {
+    line-height: 1.4;
+  }
+  .stats-panel .review-table td {
+    height: 36px;
+  }
+  .stats-panel .fit-chart {
+    max-height: 110px;
+  }
+  .stats-panel .box-row {
+    min-height: 26px;
+  }
+  .stats-panel .analysis-summary {
+    padding-block: 6px;
+  }
+}
+
+@media (max-height: 680px) {
+  .stats-panel.review-dialog {
+    padding-block: 9px;
+    gap: 6px;
+  }
+  .stats-panel .review-scope span {
+    display: none;
+  }
+  .stats-panel .review-scope input[type='search'] {
+    min-height: 30px;
+  }
+  .stats-panel .review-scope label svg {
+    top: 7px;
+  }
+  .stats-panel .analysis-body > footer {
+    padding-top: 5px;
+  }
+  .stats-panel .analysis-summary {
+    padding-block: 4px;
+  }
+  .stats-panel .analysis-body {
+    gap: 5px;
+  }
+  .stats-panel .review-table th {
+    padding-block: 0;
+  }
+  .stats-panel .review-table {
+    min-height: 78px;
+    flex-basis: 78px;
+  }
+}

@@ -1,4 +1,6 @@
 import { Review } from './Review'
+import { Distribution } from './Distribution'
+import type { ObjectStats } from './objects'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { borderLabels, components, otsu, summarize } from './objects'
 import './analysis.css'
@@ -97,6 +99,8 @@ function Measurements({ frame, mask, name }: { frame: Frame; mask?: Frame; name:
   )
   const objects = useMemo(() => summarize(gray, labels, width), [gray, labels, width])
   const rows = useMemo(() => objects.filter((o) => o.area >= minArea), [objects, minArea])
+  const edges = useMemo(() => borderLabels(labels, width), [labels, width])
+  const scope = name + ' · ' + (mask ? '标签图' : '灰度阈值 ' + threshold) + ' · 最小面积 ' + minArea + ' px²'
   const item = rows.find((o) => o.id === selected) ?? rows[0]
   useEffect(() => {
     const ctx = canvas.current!.getContext('2d')!
@@ -123,14 +127,18 @@ function Measurements({ frame, mask, name }: { frame: Frame; mask?: Frame; name:
     <div className="work-grid">
       <Review
         title="对象复核"
+        analyses={[
+          {
+            title: '对象分布',
+            panel: <ObjectDistribution rows={rows} edges={edges} pixels={width * height} scope={scope} />,
+          },
+        ]}
         read={() => {
-          const edge = borderLabels(labels, width)
           return {
-            scope:
-              name + ' · ' + (mask ? '标签图' : '灰度阈值 ' + threshold) + ' · 最小面积 ' + minArea + ' px²',
+            scope,
             columns: ['对象', '位置', '面积 (px²)', '平均灰度 (8 bit)', '中心 X (px)', '中心 Y (px)'],
             rows: rows.map((o) => ({
-              cells: ['#' + o.id, edge.has(o.id) ? '触及边缘' : '视野内', o.area, o.mean, o.x, o.y],
+              cells: ['#' + o.id, edges.has(o.id) ? '触及边缘' : '视野内', o.area, o.mean, o.x, o.y],
               current: item?.id === o.id,
               locate: () => {
                 select(o.id)
@@ -261,5 +269,44 @@ function Measurements({ frame, mask, name }: { frame: Frame; mask?: Frame; name:
         </p>
       </section>
     </div>
+  )
+}
+function ObjectDistribution({
+  rows,
+  edges,
+  pixels,
+  scope,
+}: {
+  rows: ObjectStats[]
+  edges: Set<number>
+  pixels: number
+  scope: string
+}) {
+  const [area, setArea] = useState(true)
+  const [exclude, setExclude] = useState(false)
+  const included = exclude ? rows.filter((o) => !edges.has(o.id)) : rows
+  const count = rows.filter((o) => edges.has(o.id)).length
+  return (
+    <Distribution
+      controls={
+        <>
+          <label>
+            对象指标
+            <select value={area ? 'area' : 'gray'} onChange={(e) => setArea(e.target.value === 'area')}>
+              <option value="area">面积 (px²)</option>
+              <option value="gray">对象平均灰度 (8 bit)</option>
+            </select>
+          </label>
+          <label>
+            <input type="checkbox" checked={exclude} onChange={(e) => setExclude(e.target.checked)} />
+            排除触及边缘的对象（{count}）
+          </label>
+        </>
+      }
+      values={included.map((o) => (area ? o.area : o.mean))}
+      metric={area ? '面积 (px²)' : '对象平均灰度 (8 bit)'}
+      coverage={(100 * included.reduce((sum, o) => sum + o.area, 0)) / pixels}
+      scope={scope + ' · ' + (exclude ? '排除触边对象' : '含触边对象')}
+    />
   )
 }

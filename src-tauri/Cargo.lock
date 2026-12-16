@@ -1691,7 +1691,7 @@ dependencies = [
 
 [[package]]
 name = "labstudio-analysis"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "tauri",
  "tauri-build",

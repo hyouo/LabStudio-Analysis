@@ -120,6 +120,19 @@ export type Sample = ReturnType<typeof readFcs>
 export type Axis = ReturnType<Sample['readChannel']>
 export type Gate = { left: number; right: number; low: number; high: number }
 
+function inside(x: number, y: number, gate: Gate) {
+  return x >= gate.left && x <= gate.right && y >= gate.low && y <= gate.high
+}
+
+export function gateRows(x: Axis, y: Axis, gate: Gate) {
+  const indices = new Uint32Array(x.values.length)
+  let n = 0
+  for (let i = 0; i < x.values.length; i++) {
+    if (inside(x.values[i], y.values[i], gate)) indices[n++] = i
+  }
+  return indices.subarray(0, n)
+}
+
 export function summarize(x: Axis, y: Axis, gate?: Gate) {
   let n = 0,
     meanX = 0,
@@ -127,7 +140,7 @@ export function summarize(x: Axis, y: Axis, gate?: Gate) {
   for (let i = 0; i < x.values.length; i++) {
     const xv = x.values[i],
       yv = y.values[i]
-    if (gate && (xv < gate.left || xv > gate.right || yv < gate.low || yv > gate.high)) continue
+    if (gate && !inside(xv, yv, gate)) continue
     n++
     meanX += (xv - meanX) / n
     meanY += (yv - meanY) / n

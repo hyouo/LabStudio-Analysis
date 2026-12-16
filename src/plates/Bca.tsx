@@ -1,7 +1,9 @@
 import { Review } from '../Review'
 import { useState } from 'react'
 import { computeNiceTicks } from '../niceTicks'
-import { loadBca, fitBca } from './bca-model'
+import { loadBca } from './bca-model'
+import { fitBca } from './bca-stats'
+import { PlateSummary, SampleQuantities, StandardCheck } from './BcaAnalysis'
 import { Plate, fmt, useSource } from './shared'
 
 function Curve({
@@ -77,10 +79,19 @@ export default function Bca({ files }: { files: File[] }) {
   const fit = fitBca(wells)
   const current = plate.wells.get(selected) ?? wells.find((w) => w.role === 'sample') ?? wells[0]
   const focus = fit?.samples.find((s) => s.ids.includes(current.id))
+  const selection = { plate, current: current.id, pick }
+  const analyses = []
+  if (fit) {
+    if (fit.readings.length)
+      analyses.push({ title: '样品定量', panel: <SampleQuantities {...selection} fit={fit} /> })
+    analyses.push({ title: '标准回算', panel: <StandardCheck {...selection} fit={fit} /> })
+  }
+  analyses.push({ title: '孔板统计', panel: <PlateSummary key={page} {...selection} /> })
   const labels = new Map(wells.map((w) => [w.id, [w.name, fmt(w.od)].filter(Boolean).join(' · ')]))
   return (
     <div className="work-grid pa-grid">
       <Review
+        analyses={analyses}
         title={fit?.samples.length ? '复孔核对' : '孔位核对'}
         read={() => {
           if (fit?.samples.length)

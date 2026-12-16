@@ -1,6 +1,13 @@
-import { table, wellId } from './shared'
+import { table, wellId } from './plate-data.ts'
 export type Partition = { id: number; a: number | null; b: number | null; cluster: string; call?: string }
-type Report = { positive: number; negative: number; concentration?: number; sample: string; target: string }
+type Report = {
+  positive: number
+  negative: number
+  concentration?: number | string
+  sample: string
+  target: string
+  status?: string
+}
 export type PartitionWell = {
   id: string
   rows: Partition[]
@@ -22,36 +29,39 @@ function linkReport(well: PartitionWell, report: ReturnType<typeof table>) {
     (row) => /^([A-H])0?([1-9]|1[0-2])$/i.test(field(row, 'Well')) && wellId(field(row, 'Well')) === well.id,
   )
   if (!matching.length) throw Error('报告中没有与 ' + well.id + ' 对应的记录。请核实振幅文件名和板号。')
+  const paired = well.rows.length > 0
   const groups = ['Ch1-Ch2-', 'Ch1+Ch2-', 'Ch1+Ch2+', 'Ch1-Ch2+']
   const counts = groups.map((_, i) => well.rows.filter((p) => p.cluster === String(i + 1)).length)
   for (const row of matching) {
     const get = (name: string) => field(row, name)
     const number = (name: string) => (/^\d+$/.test(get(name)) ? Number(get(name)) : NaN)
-    const channel = Number(/^Ch([12])/i.exec(get('TypeAssay'))?.[1])
+    const channel = Number(/^Ch([12])(?!\d)/i.exec(get('TypeAssay'))?.[1])
     const positive = number('Positives'),
       negative = number('Negatives')
-    if (
-      well.reports.has(channel) ||
-      !well.channels.includes(channel) ||
-      positive + negative !== well.rows.length ||
-      number('AcceptedDroplets') !== well.rows.length
-    )
-      throw Error(well.id + ' 的来源通道或接受分区数不匹配。')
-    const haveClusters = counts.reduce((a, b) => a + b, 0) === well.rows.length
-    if (
-      (well.channels.length === 2 && !haveClusters) ||
-      (haveClusters &&
-        (positive !== counts[2] + counts[channel === 1 ? 1 : 3] ||
-          groups.some((k, i) => get(k) !== '' && number(k) !== counts[i])))
-    )
-      throw Error(well.id + ' 的分群计数与报告不匹配。可单独打开振幅文件。')
+    const accepted = number('AcceptedDroplets')
+    if (!channel || well.reports.has(channel)) throw Error(well.id + ' 的报告通道无效或重复。')
+    if (!Number.isSafeInteger(accepted) || positive + negative !== accepted)
+      throw Error(well.id + ' 的阳性、阴性或接受分区数缺失或不一致。')
+    if (paired) {
+      if (!well.channels.includes(channel) || accepted !== well.rows.length)
+        throw Error(well.id + ' 的来源通道或接受分区数不匹配。')
+      const haveClusters = counts.reduce((a, b) => a + b, 0) === well.rows.length
+      if (
+        (well.channels.length === 2 && !haveClusters) ||
+        (haveClusters &&
+          (positive !== counts[2] + counts[channel === 1 ? 1 : 3] ||
+            groups.some((k, i) => get(k) !== '' && number(k) !== counts[i])))
+      )
+        throw Error(well.id + ' 的分群计数与报告不匹配。可单独打开振幅文件。')
+    } else well.channels.push(channel)
     const value = get('Concentration')
     well.reports.set(channel, {
       positive,
       negative,
       sample: get('Sample'),
+      status: get('Status'),
       target: get('Assay'),
-      concentration: value && Number.isFinite(Number(value)) ? Number(value) : undefined,
+      concentration: value && Number.isFinite(Number(value)) ? Number(value) : value || undefined,
     })
   }
 }
@@ -59,7 +69,7 @@ function linkReport(well: PartitionWell, report: ReturnType<typeof table>) {
 export async function loadDpcr(files: File[]) {
   if (files.length === 1 && /\.qlp$/i.test(files[0].name)) return readQlp(await files[0].arrayBuffer())
   if (files.some((f) => !/\.(csv|tsv|txt)$/i.test(f.name)))
-    throw Error('请单独打开 QLP，或选择同板振幅表及配套报告。')
+    throw Error('请单独打开 QLP，或选择报告、振幅表或同板配套文件。')
   const wells: PartitionWell[] = []
   let report: ReturnType<typeof table> | undefined
   for (const file of files) {
@@ -89,7 +99,12 @@ export async function loadDpcr(files: File[]) {
     if (!channels.length) throw Error('未找到 Assay1 Amplitude 或 Assay2 Amplitude 读数。')
     wells.push({ id, rows, channels, reports: new Map() })
   }
-  if (!wells.length) throw Error('请同时选择至少一份振幅文件。')
+  if (!wells.length && report) {
+    const { body, field } = report
+    for (const id of new Set(body.map((row) => wellId(field(row, 'Well')))))
+      wells.push({ id, channels: [], reports: new Map(), rows: [] })
+  }
+  if (!wells.length) throw Error('请选择振幅文件或分区报告。')
   if (report) for (const well of wells) linkReport(well, report)
   return wells.sort((a, b) => a.id.localeCompare(b.id))
 }
@@ -118,7 +133,7 @@ function readQlp(buffer: ArrayBuffer) {
     setup = new Map<string, Setup>()
   const wells: PartitionWell[] = []
   let version = ''
-  for (let dir = u32(4); dir; ) {
+  for (let dir = u32(4); dir;) {
     if (seen.has(dir)) throw Error('QLP 内存在循环目录。')
     seen.add(dir)
     range(dir, 2)

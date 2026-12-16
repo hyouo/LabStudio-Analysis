@@ -2,6 +2,7 @@ import { Review } from '../Review'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { readFcs, summarize, type Sample, type Gate, type Axis } from './fcs'
 import { Plot, number } from './Plot'
+import { ChannelStats, EventHistogram } from './FlowAnalysis'
 import './flow.css'
 
 function initialAxis(sample: Sample, name: string, fallback: number) {
@@ -101,10 +102,20 @@ function View({ sample, files, index, select, memory }: Session & { sample: Samp
       </select>
     </label>
   )
+  const population = data.a &&
+    data.b && { a: data.a, b: data.b, x, y, sample, file: files[index].name, gate, asinh }
   return (
     <div className="work-grid flow-grid">
       <Review
         title="跨管复核"
+        analyses={
+          population
+            ? [
+                { title: '通道统计', panel: <ChannelStats {...population} /> },
+                { title: '事件分布', panel: <EventHistogram {...population} /> },
+              ]
+            : undefined
+        }
         read={() => ({
           scope: '各管使用各自的通道与门 · 占比以全管事件为分母',
           columns: [

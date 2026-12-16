@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { loadDpcr, type Partition, type PartitionWell } from './dpcr-model'
 import { computeNiceTicks } from '../niceTicks'
 import { Plate, useSource } from './shared'
+import { Amplitudes, PositiveRatios } from './DpcrAnalysis'
 
 const count = (n: number) => n.toLocaleString('en-US')
 const color: Record<string, string> = {
@@ -216,7 +217,10 @@ function PartitionView({
               </p>
               {r.concentration != null && (
                 <p title={String(r.concentration)}>
-                  来源浓度 {Number(r.concentration.toPrecision(6))} copies/µL
+                  来源浓度{' '}
+                  {typeof r.concentration === 'number'
+                    ? Number(r.concentration.toPrecision(6)) + ' copies/µL'
+                    : r.concentration}
                 </p>
               )}
             </div>
@@ -280,27 +284,109 @@ function PartitionView({
   )
 }
 
+function ReportView({
+  wells,
+  well,
+  channel,
+  choose,
+}: {
+  wells: PartitionWell[]
+  well: PartitionWell
+  channel?: number
+  choose: (next: { id: string; channel?: number }) => void
+}) {
+  const labels = new Map(
+    wells.map((w) => [
+      w.id,
+      [...w.reports.values()].map((r) => r.sample || r.target || '来源报告').join(' / '),
+    ]),
+  )
+  const scroll = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    scroll.current?.querySelector('tr[aria-selected=true]')?.scrollIntoView({ block: 'nearest' })
+  }, [well, channel])
+  return (
+    <div className="work-grid pa-grid">
+      <section className="panel">
+        <header>
+          <strong>报告读数</strong>
+          <span>{wells.length} 个孔 · 来源浓度单位 copies/µL</span>
+        </header>
+        <div className="scroll pa-table pa-report-table" ref={scroll}>
+          <table>
+            <thead>
+              <tr>
+                {['孔位', '通道', '样品', '靶标', '阳性', '阴性', '浓度', '状态'].map((h) => (
+                  <th key={h}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {wells.flatMap((w) =>
+                [...w.reports].map(([c, r]) => (
+                  <tr
+                    key={w.id + c}
+                    aria-selected={w === well && (!channel || channel === c)}
+                    onClick={() => choose({ id: w.id, channel: c })}
+                  >
+                    <td>
+                      <button aria-label={w.id + ' 通道 ' + c}>{w.id}</button>
+                    </td>
+                    <td>{c}</td>
+                    <td>{r.sample || '—'}</td>
+                    <td>{r.target || '—'}</td>
+                    <td>{count(r.positive)}</td>
+                    <td>{count(r.negative)}</td>
+                    <td>{r.concentration ?? '—'}</td>
+                    <td>{r.status || '—'}</td>
+                  </tr>
+                )),
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section className="panel">
+        <header>
+          <strong>孔板定位</strong>
+          <span>{well.id}</span>
+        </header>
+        <Plate labels={labels} selected={well.id} onPick={(id) => choose({ id })} />
+        <p className="pa-line">当前仅打开来源报告。可同时选择同板振幅表，核对相应孔位的分区和散点图。</p>
+      </section>
+    </div>
+  )
+}
+
 export default function Dpcr({ files }: { files: File[] }) {
   const { data, error } = useSource(files, loadDpcr)
   const [{ id, channel }, choose] = useState<{ id: string; channel?: number }>({ id: '' })
   if (!data) return <p role={error ? 'alert' : 'status'}>{error || '正在读取分区…'}</p>
   const well = data.find((w) => w.id === id) ?? data[0]
+  const selection = { wells: data, current: well.id, channel, choose }
+  const reportOnly = !well.rows.length
+  const analyses = []
+  if (data.some((w) => w.reports.size))
+    analyses.push({ title: '阳性比例', panel: <PositiveRatios {...selection} /> })
+  if (!reportOnly) analyses.push({ title: '振幅分布', panel: <Amplitudes {...selection} /> })
   return (
     <>
       <Review
         title="分区报告"
+        analyses={analyses}
         read={() => ({
-          scope: data.length + ' 个孔 · 各通道共用同一孔的分区编号',
+          scope: data.length + (reportOnly ? ' 个孔 · 仅来源报告' : ' 个孔 · 各通道共用同一孔的分区编号'),
           columns: [
             '孔位',
             '通道',
             '样品',
             '靶标',
-            '采集分区',
+            reportOnly ? '接受分区' : '采集分区',
             '阳性',
             '阴性',
             '来源浓度 (copies/µL)',
             '判读来源',
+            '报告状态',
           ],
           rows: data.flatMap((w) =>
             w.channels.map((c) => {
@@ -311,11 +397,12 @@ export default function Dpcr({ files }: { files: File[] }) {
                   c,
                   report?.sample || w.sample,
                   report?.target ?? (c === 1 ? w.target : undefined),
-                  w.rows.length,
+                  reportOnly && report ? report.positive + report.negative : w.rows.length,
                   report?.positive,
                   report?.negative,
                   report?.concentration,
                   report ? '来源文件' : '无对应报告',
+                  report?.status,
                 ],
                 current: w === well && (!channel || channel === c),
                 locate: () => choose({ id: w.id, channel: c }),
@@ -324,14 +411,18 @@ export default function Dpcr({ files }: { files: File[] }) {
           ),
         })}
       />
-      <PartitionView
-        key={well.id}
-        well={well}
-        wells={data}
-        mode={channel ?? (well.channels.length === 2 ? 0 : well.channels[0])}
-        setMode={(channel) => choose({ id: well.id, channel })}
-        open={(id) => choose({ id })}
-      />
+      {reportOnly ? (
+        <ReportView wells={data} well={well} channel={channel} choose={choose} />
+      ) : (
+        <PartitionView
+          key={well.id}
+          well={well}
+          wells={data}
+          mode={channel ?? (well.channels.length === 2 ? 0 : well.channels[0])}
+          setMode={(channel) => choose({ id: well.id, channel })}
+          open={(id) => choose({ id })}
+        />
+      )}
     </>
   )
 }

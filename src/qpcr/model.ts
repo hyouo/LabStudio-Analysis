@@ -1,3 +1,5 @@
+import { describe } from '../statistics.ts'
+
 export type Point = [number, number]
 export interface Trace {
   well: string
@@ -31,8 +33,14 @@ export function finite(value: string, where: string) {
 }
 
 export function reported(value: string, well: string) {
-  if (/^(?:|-1(?:\.0+)?|nan|n\/a|undetermined|no ct|not detected)$/i.test(value)) return
+  if (/^(?:|-1(?:\.0+)?|nan|n\/a|none|undetermined|no ct|no cq|not detected)$/i.test(value)) return
   return finite(value, well)
+}
+
+export function exclusionFlag(value: string, well: string) {
+  if (/^(?:|0|false|no|n|否)$/i.test(value)) return false
+  if (/^(?:1|true|yes|y|是|excluded|omit|omitted)$/i.test(value)) return true
+  throw Error(well + ' 的排除标识无法识别，请核对原表。')
 }
 
 export function ordered(points: Point[], well: string) {
@@ -75,25 +83,63 @@ export function mainPeak(points: Point[]) {
   return (points[first][0] + points[last][0]) / 2
 }
 
-export function replicateSummary(traces: Trace[]) {
-  const groups = new Map<string, Trace[]>()
+export type GroupBy = '样品' | '孔位' | '板行' | '板列' | '整板'
+
+export function groupCq(traces: Trace[], by: GroupBy) {
+  const groups = new Map<string, { name: string; members: Trace[] }>()
   for (const t of traces) {
-    if (!t.sample) continue
-    const key = JSON.stringify([t.channel, t.target, t.sample])
-    const members = groups.get(key) ?? []
-    members.push(t)
-    groups.set(key, members)
+    const name =
+      by === '整板'
+        ? '整板'
+        : by === '样品'
+          ? t.sample
+          : by === '板行'
+            ? t.well[0]
+            : by === '板列'
+              ? t.well.slice(1)
+              : t.well
+    // Anonymous wells stay separate. Never pair them by an invented sample name.
+    const key = JSON.stringify([t.channel, t.target, name, name ? '' : t.well])
+    if (!groups.has(key)) groups.set(key, { name, members: [] })
+    groups.get(key)!.members.push(t)
   }
+  return Array.from(groups.values(), ({ name, members }) => {
+    const valid = members.filter((t) => !t.excluded && t.cq !== undefined)
+    const excluded = members.filter((t) => t.excluded).length
+    return {
+      name,
+      members,
+      excluded,
+      missing: members.length - valid.length - excluded,
+      first: valid[0] ?? members[0],
+      ...describe(valid.map((t) => t.cq!)),
+    }
+  })
+}
+
+export type CqGroup = ReturnType<typeof groupCq>[number]
+
+export function replicateSummary(traces: Trace[]) {
   const results = new Map<Trace, { n: number; mean?: number; sd?: number }>()
-  for (const members of groups.values()) {
-    const values = members.flatMap((t) => (!t.excluded && t.cq !== undefined ? [t.cq] : []))
-    const n = values.length
-    const mean = n ? values.reduce((sum, v) => sum + v, 0) / n : undefined
-    const sd =
-      n > 1 && mean !== undefined
-        ? Math.sqrt(values.reduce((sum, v) => sum + (v - mean) ** 2, 0) / (n - 1))
-        : undefined
-    for (const t of members) results.set(t, { n, mean, sd })
+  for (const { name, members, n, mean, sd } of groupCq(traces, '样品')) {
+    if (name) for (const t of members) results.set(t, { n, mean, sd })
   }
   return results
+}
+
+// Each input is one channel and one target. Join on explicit group names only.
+export function compareCq(groups: CqGroup[], reference?: CqGroup[]) {
+  const named = (list: CqGroup[]) => new Map(list.filter((g) => g.name).map((g) => [g.name, g]))
+  const a = named(groups)
+  const b = named(reference ?? [])
+  return Array.from(new Set([...a.keys(), ...b.keys()]), (name) => {
+    const left = a.get(name),
+      right = b.get(name)
+    const value = !reference
+      ? left?.mean
+      : left?.mean !== undefined && right?.mean !== undefined
+        ? left.mean - right.mean
+        : undefined
+    return { name, left, right, value }
+  })
 }

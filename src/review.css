@@ -1,7 +1,9 @@
 .review-slot {
   margin-left: auto;
+  display: flex;
+  gap: 8px;
 }
-.topline .review-open {
+.topline :is(.review-open, .analysis-open) {
   color: var(--accent);
   background: var(--tint);
   border-color: transparent;
@@ -84,7 +86,7 @@
 .review-table th {
   padding-block: 3px;
 }
-.review-table :is(th, td):last-child {
+.review-table[data-locate='true'] :is(th, td):last-child {
   position: sticky;
   right: 0;
   width: 78px;
@@ -116,10 +118,277 @@
 .review-dialog footer {
   border-top: 1px solid var(--line);
   padding-top: 15px;
+  flex-wrap: wrap;
 }
 .review-dialog footer span {
   margin-right: auto;
 }
+.review-dialog footer span[role='status'] {
+  flex: 1 1 90px;
+  line-height: 1.3;
+}
 .review-dialog footer button {
-  padding-inline: 14px;
+  padding-inline: 12px;
+}
+.topline .review-open {
+  color: var(--muted);
+  background: transparent;
+  border-color: var(--border);
+  font-weight: 500;
+}
+.analysis-dialog {
+  width: min(1190px, 95vw);
+  max-height: 94dvh;
+  height: min(860px, 94dvh);
+}
+.analysis-dialog[open] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 18px 26px;
+}
+.analysis-dialog header {
+  display: contents;
+}
+.analysis-dialog header button {
+  grid-column: 3;
+  grid-row: 1;
+  min-width: 32px;
+}
+.analysis-dialog h2 {
+  align-self: center;
+}
+.analysis-dialog .analysis-tabs {
+  grid-row: 1;
+  grid-column: 2;
+}
+.analysis-tabs {
+  display: flex;
+  background: var(--subtle);
+  padding: 4px;
+  gap: 3px;
+  border-radius: 12px;
+  justify-self: start;
+  align-self: flex-start;
+  flex-wrap: wrap;
+}
+.analysis-tabs button {
+  border: 0;
+  background: transparent;
+  min-height: 30px;
+  color: var(--muted);
+  padding: 4px 16px;
+  border-radius: 9px;
+  font-weight: 500;
+}
+.analysis-tabs [aria-selected='true'] {
+  background: var(--control);
+  color: var(--text);
+  box-shadow:
+    0 1px 5px #14254222,
+    0 0 0 1px var(--line);
+  font-weight: 600;
+}
+.analysis-body {
+  grid-column: 1/-1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  padding: 3px;
+}
+.analysis-body > * {
+  flex: none;
+}
+.analysis-body .review-table {
+  min-height: 134px;
+  flex: 1 0 134px;
+}
+.analysis-body .review-scope strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  font-weight: 550;
+}
+.analysis-body .review-scope {
+  padding-top: 2px;
+}
+.analysis-controls,
+.analysis-controls label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.analysis-controls {
+  gap: 10px 22px;
+}
+.analysis-controls label,
+.analysis-note,
+.analysis-summary dt {
+  font-size: 13px;
+  color: var(--muted);
+}
+.analysis-controls :is(input, select) {
+  font-size: 14px;
+  color: var(--text);
+  max-width: min(245px, 39vw);
+  text-overflow: ellipsis;
+}
+.analysis-controls input[type='number'] {
+  width: 100px;
+}
+.analysis-summary {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 10px;
+  margin: 0;
+  background: var(--subtle);
+  border-radius: 13px;
+  padding: 14px 0;
+}
+.analysis-summary div {
+  flex: 1 0 auto;
+  padding: 0 20px;
+  min-width: 110px;
+  max-width: 100%;
+}
+.analysis-summary div + div {
+  border-left: 1px solid var(--line);
+}
+.analysis-summary dd {
+  margin: 2px 0 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.analysis-summary div:first-child dd {
+  color: var(--accent);
+}
+.analysis-chart {
+  min-width: 0;
+}
+.analysis-note {
+  line-height: 1.65;
+}
+@media (max-height: 740px), (max-width: 990px) {
+  .review-dialog {
+    padding: 14px;
+  }
+  .review-dialog[open],
+  .analysis-body {
+    gap: 9px;
+  }
+  .analysis-summary {
+    padding: 9px 0;
+  }
+  .analysis-summary div {
+    padding: 0 12px;
+  }
+  .analysis-summary dd {
+    font-size: 17px;
+  }
+  .review-dialog footer {
+    padding-top: 9px;
+  }
+  .analysis-controls {
+    gap: 7px 14px;
+  }
+  .topline .subtitle {
+    display: none;
+  }
+}
+@media (max-width: 790px) {
+  .review-dialog footer,
+  .review-scope {
+    flex-wrap: wrap;
+  }
+  .review-dialog footer button,
+  .analysis-tabs button,
+  .topline :is(.review-open, .analysis-open) {
+    padding-inline: 8px;
+  }
+}
+.bin-plot {
+  padding: 2px 16px;
+}
+.bin-plot > div {
+  display: flex;
+  align-items: end;
+  height: clamp(80px, 15vh, 175px);
+  padding: 22px 4px 0;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  background: repeating-linear-gradient(
+    to top,
+    transparent 0,
+    transparent calc(33.333% - 1px),
+    var(--line) 33.333%
+  );
+}
+.bin-plot > div > div {
+  position: relative;
+  flex: 1;
+  max-width: 25%;
+  margin: auto auto 0;
+  background: linear-gradient(var(--accent), var(--curve));
+  border-radius: 5px 5px 0 0;
+}
+.bin-plot span {
+  font-size: 12px;
+}
+.bin-plot > div span {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.review-dialog .bin-plot footer {
+  display: flex;
+  justify-content: space-between;
+  border: 0;
+  padding: 5px 0 0;
+}
+.review-dialog .bin-plot footer span {
+  margin: 0;
+}
+@media (max-width: 1000px) {
+  .bin-plot > div:has(> :nth-child(21)) span {
+    display: none;
+  }
+}
+
+.analysis-body .review-table :is(td, th) {
+  padding-inline: 8px;
+}
+.analysis-body .review-table button {
+  font-size: 13px;
+}
+.review-table td:first-child {
+  max-width: clamp(150px, 22vw, 230px);
+}
+@media (max-width: 990px) {
+  .review-dialog footer button {
+    padding-inline: 9px;
+  }
+  .review-dialog footer {
+    gap: 7px;
+  }
+  .review-table th button {
+    font-size: 13px;
+  }
+}
+
+.analysis-controls .toggle-chart {
+  color: var(--accent);
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  font-size: 13px;
+}
+.analysis-dialog .analysis-body {
+  scroll-padding-bottom: 60px;
 }
